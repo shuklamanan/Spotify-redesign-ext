@@ -23,7 +23,8 @@
         "content.js",
         "color.js",
         "stage.js",
-        "arc.js"
+        "arc.js",
+        "page.js"
       ],
       "css": [
         "themes/base.css",
@@ -31,7 +32,8 @@
         "themes/receiver.css",
         "themes/paper.css",
         "themes/stage.css",
-        "themes/arc.css"
+        "themes/arc.css",
+        "themes/page.css"
       ],
       "run_at": "document_start"
     }

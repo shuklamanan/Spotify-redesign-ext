@@ -1,0 +1,362 @@
+/* Artist, album and playlist pages (Aurora theme). Built by page.js.
+   --item is the page picture's colour. */
+#sr-page,
+#sr-pagebar {
+  display: none;
+}
+
+/* The page view replaces the records' Disc / Lyrics tabs with its own. */
+html[data-sr-page] #sr-topbar {
+  display: none !important;
+}
+
+#sr-pagebar .sr-back {
+  all: unset;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  cursor: pointer;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.32);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+}
+
+#sr-pagebar .sr-back:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+#sr-pagebar .sr-back:focus-visible {
+  outline: 2px solid var(--sr-green-light);
+  outline-offset: 2px;
+}
+
+#sr-pagebar .sr-back svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+#sr-pagebar .sr-tabs button {
+  white-space: nowrap;
+}
+
+#sr-pagebar .sr-tabs button[hidden] {
+  display: none;
+}
+
+/* A page without albums or playlists has only the Songs tab. */
+#sr-pagebar.is-single .sr-tabs {
+  grid-template-columns: 1fr;
+}
+
+#sr-pagebar.is-single .sr-tab-indicator {
+  width: calc(100% - 8px);
+  transform: none !important;
+}
+
+/* ---- The page ---- */
+html[data-sr-theme="aurora"] #sr-page:not([hidden]) {
+  display: block;
+  position: fixed;
+  inset: 0 84px 0 0;
+  z-index: 10;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: 72px 32px 80px;
+  background:
+    radial-gradient(70% 45% at 50% 0%, color-mix(in srgb, var(--item, #1ed760) 38%, transparent), transparent 70%),
+    #050806;
+  color: #fff;
+  font-family: var(--sr-font);
+}
+
+#sr-page::-webkit-scrollbar {
+  display: none;
+}
+
+#sr-page .sr-hero {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  text-align: center;
+  margin-bottom: 32px;
+  animation: sr-page-rise 0.6s cubic-bezier(0.22, 0.8, 0.24, 1) both;
+}
+
+#sr-page .sr-face {
+  width: 180px;
+  height: 180px;
+  margin-bottom: 10px;
+  border-radius: 12px;
+  background-color: #14201a;
+  background-size: cover;
+  background-position: center;
+  box-shadow:
+    0 20px 48px rgba(0, 0, 0, 0.55),
+    0 0 0 2px color-mix(in srgb, var(--item, #1ed760) 60%, transparent),
+    0 0 48px color-mix(in srgb, var(--item, #1ed760) 35%, transparent);
+}
+
+#sr-page .sr-face.is-round {
+  border-radius: 50%;
+}
+
+#sr-page .sr-kind {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--sr-green-light);
+}
+
+#sr-page .sr-name {
+  margin: 0;
+  font-family: var(--sr-display);
+  font-size: clamp(28px, 4.5vw, 56px);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+#sr-page .sr-meta {
+  margin: 0;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+#sr-page .sr-section {
+  margin: 0 0 18px;
+  font-family: var(--sr-display);
+  font-size: 18px;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* Songs and albums share one grid (same width, same four columns). */
+#sr-page .sr-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 30px 28px;
+  max-width: 880px;
+  margin: 0 auto 44px;
+}
+
+/* ---- Songs: still records ---- */
+#sr-page .sr-song {
+  all: unset;
+  display: grid;
+  gap: 3px;
+  justify-items: center;
+  text-align: center;
+  min-width: 0;
+  cursor: pointer;
+  transform-origin: 50% 0;
+  animation: sr-page-drop 0.5s cubic-bezier(0.22, 0.8, 0.24, 1) both;
+  animation-delay: calc(var(--i) * 45ms + 120ms);
+}
+
+#sr-page .sr-disc {
+  position: relative;
+  width: 78%;
+  aspect-ratio: 1;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, transparent 0 41%, rgba(255, 255, 255, 0.08) 41.5%, transparent 43%),
+    repeating-radial-gradient(circle, #0a0a0a 0 2px, #171717 2px 3px);
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--item, #1ed760) 45%, transparent), 0 12px 26px rgba(0, 0, 0, 0.55);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+#sr-page .sr-disc-label {
+  position: absolute;
+  inset: 22%;
+  border-radius: 50%;
+  background-color: var(--sr-green);
+  background-size: cover;
+  background-position: center;
+  box-shadow: 0 0 0 2px #000;
+}
+
+#sr-page .sr-song:hover .sr-disc,
+#sr-page .sr-song:focus-visible .sr-disc {
+  transform: translateY(-4px);
+  box-shadow:
+    0 0 0 2px var(--sr-green-light),
+    0 0 24px color-mix(in srgb, var(--item, #1ed760) 55%, transparent),
+    0 16px 30px rgba(0, 0, 0, 0.6);
+}
+
+#sr-page .sr-song.is-playing .sr-disc {
+  box-shadow: 0 0 0 2.5px var(--sr-green), 0 0 24px rgba(30, 215, 96, 0.55), 0 12px 26px rgba(0, 0, 0, 0.55);
+}
+
+#sr-page .sr-song.is-playing b {
+  color: var(--sr-green);
+}
+
+#sr-page .sr-song b,
+#sr-page .sr-song small {
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#sr-page .sr-song b {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+#sr-page .sr-song small {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+#sr-page .sr-song:focus-visible,
+#sr-page .sr-sleeve:focus-visible {
+  outline: none;
+}
+
+/* ---- Albums / playlists: a sleeve with a clear record peeking out ---- */
+#sr-page .sr-sleeve {
+  all: unset;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 19 / 14;
+  cursor: pointer;
+  animation: sr-page-drop 0.5s cubic-bezier(0.22, 0.8, 0.24, 1) both;
+  animation-delay: calc(var(--i) * 70ms + 320ms);
+}
+
+#sr-page .sr-jacket {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  aspect-ratio: 1;
+  z-index: 1;
+  border-radius: 3px;
+  background-color: #14201a;
+  background-size: cover;
+  background-position: center;
+  box-shadow: 0 14px 28px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  transition: transform 0.3s ease;
+}
+
+#sr-page .sr-jacket::after {
+  /* shrink-wrap sheen */
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(125deg, rgba(255, 255, 255, 0.16) 0%, transparent 35%, transparent 70%, rgba(255, 255, 255, 0.07) 100%);
+}
+
+#sr-page .sr-sticker {
+  position: absolute;
+  right: 5%;
+  bottom: 5%;
+  max-width: 80%;
+  padding: 4px 7px;
+  display: grid;
+  gap: 1px;
+  text-align: left;
+  border-radius: 2px;
+  background: rgba(20, 22, 24, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+#sr-page .sr-sticker b {
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#sr-page .sr-sticker small {
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.7);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#sr-page .sr-clear {
+  position: absolute;
+  top: 3.5%;
+  left: 27%;
+  height: 93%;
+  aspect-ratio: 1;
+  z-index: 0;
+  border-radius: 50%;
+  background:
+    conic-gradient(from 30deg, transparent 0 10%, rgba(255, 255, 255, 0.22) 14%, transparent 22% 58%, rgba(255, 255, 255, 0.16) 63%, transparent 70%),
+    radial-gradient(circle, rgba(255, 255, 255, 0.5) 0 2.5%, transparent 3% 14%, rgba(255, 255, 255, 0.12) 14.5% 15.5%, transparent 16%),
+    repeating-radial-gradient(circle, rgba(255, 255, 255, 0.05) 0 1px, rgba(255, 255, 255, 0.12) 1px 2px),
+    rgba(230, 236, 240, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35), inset 0 0 18px rgba(255, 255, 255, 0.12), 0 10px 22px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(1.5px) saturate(120%);
+  -webkit-backdrop-filter: blur(1.5px) saturate(120%);
+  transition: left 0.45s cubic-bezier(0.22, 0.8, 0.24, 1), transform 0.45s cubic-bezier(0.22, 0.8, 0.24, 1);
+  animation: sr-page-slide 0.8s cubic-bezier(0.22, 0.8, 0.24, 1) both;
+  animation-delay: calc(var(--i) * 70ms + 650ms);
+}
+
+#sr-page .sr-sleeve:hover .sr-clear,
+#sr-page .sr-sleeve:focus-visible .sr-clear {
+  left: 34%;
+  transform: rotate(45deg);
+}
+
+#sr-page .sr-sleeve:hover .sr-jacket {
+  transform: translateY(-3px);
+}
+
+#sr-page .sr-sleeve:focus-visible .sr-jacket {
+  box-shadow: 0 0 0 2px var(--sr-green-light), 0 14px 28px rgba(0, 0, 0, 0.55);
+}
+
+@keyframes sr-page-rise {
+  from { opacity: 0; transform: translateY(-12px); }
+}
+
+@keyframes sr-page-drop {
+  from { opacity: 0; transform: translateY(-16px) scale(0.85); }
+}
+
+@keyframes sr-page-slide {
+  from { left: 4%; }
+}
+
+@media (max-width: 760px) {
+  #sr-page .sr-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #sr-page .sr-hero,
+  #sr-page .sr-song,
+  #sr-page .sr-sleeve,
+  #sr-page .sr-clear {
+    animation: none;
+  }
+}
