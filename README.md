@@ -1,0 +1,74 @@
+# Spotify Reskin
+
+A Chrome extension (Manifest V3) that tracks the Spotify web player URL and,
+once the player has loaded, gives it a new look. All the changes are CSS
+overrides, so playback, search, library, queue and the rest work as before.
+
+## Themes
+
+| Theme    | Look |
+|----------|------|
+| Aurora   | Full-screen view in the current song's colour with Disc and Lyrics tabs in a glass top bar, Android-style line dock instead of the bottom bar, library arc on the right instead of the left sidebar |
+| Receiver | 1970s hi-fi receiver: walnut panels, amber glowing time readouts, mono type |
+| Paper    | Bright Swiss poster: cool white, black ink borders, signal-blue accent, sharp corners |
+| Off      | Original Spotify |
+
+## Install
+
+1. Open `chrome://extensions`.
+2. Turn on **Developer mode** (top right).
+3. Click **Load unpacked** and select this folder.
+4. Open https://open.spotify.com. The toolbar badge shows **ON** once the
+   page is tracked and the theme is applied.
+5. Click the toolbar icon to switch themes. The change applies instantly.
+
+## How it works
+
+- `content.js` runs on `open.spotify.com/*`. It waits for the player shell
+  (`#main` / `[data-testid="root"]`) to mount, then sets
+  `data-sr-theme="<theme>"` on `<html>`. It keeps watching the URL as you
+  move around the single-page app and reports each tracked page.
+- `stage.js` (Aurora only) hides Spotify's top bar and adds a glass bar with
+  Disc and Lyrics tabs. The view covers the screen while Spotify sits on its
+  lyrics page underneath, which supplies the song colour and the synced lyric
+  lines for the Lyrics tab. The Disc tab shows three records: previous
+  song on the left, current song spinning in the center with its album art on
+  the label, next song on the right. When the song changes the records slide
+  one place. Clicking a record presses Spotify's own previous, play/pause or
+  next button. The current song comes from the browser's media session; the
+  previous song from what the extension has seen play; the next song from the
+  "Next in queue" card in the Now Playing view or from any visible track list
+  that contains the current song. Each record glows in its song's colour and
+  the current song's colour tints the background: from Spotify's lyrics view
+  while it is open, otherwise picked from the album art by `background.js`.
+  A thin progress ring inside the dancing bars shows how far the song has
+  played (hover for the times, drag along it to seek); paused bars freeze.
+  It also replaces Spotify's bottom bar with a thin line at the bottom of the
+  screen that grows into previous / play-pause / next on hover.
+- `arc.js` (Aurora only) replaces the left sidebar with the left edge of a
+  large circle on the right of the screen: playlists, then artists, in one
+  list. Scroll it (wheel or the arrow buttons) and click an item to open its
+  page. The
+  items are read from Spotify's Your Library list, which stays rendered off
+  screen, and saved in `chrome.storage.local`.
+- `background.js` sets the per-tab **ON** badge and remembers the last
+  tracked page for the popup.
+- `themes/base.css` maps Spotify's own colour tokens (`--background-base`,
+  `--text-base`, `--essential-bright-accent`, …) and a few stable
+  `data-testid` hooks onto `--sr-*` tokens. Each theme file only sets those
+  tokens plus a few touches of its own.
+
+## Adding a theme
+
+1. Copy `themes/aurora.css` to `themes/<name>.css` and change the selector
+   to `html[data-sr-theme="<name>"]`.
+2. Add the file to `content_scripts[0].css` in `manifest.json`.
+3. Add `<name>` to `THEMES` in `content.js` and a radio button in
+   `popup/popup.html`.
+
+## Caveats
+
+Spotify changes its markup from time to time. The colour-token layer is the
+most stable part; if a panel stops picking up the theme, inspect it and
+update the selector in `themes/base.css`.
+# Spotify-redesign-ext
