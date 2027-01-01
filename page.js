@@ -38,6 +38,11 @@
   const DISCOGRAPHY_GIVE_UP_MS = 6000;
   const ROW_HEIGHT = 56; // Spotify's track row, for scrolling to a row that is not drawn
   const LEAVING_MS = 3000;
+  const STRANDED_MS = 1500;
+  const BACKDROP_ID = 'sr-backdrop';
+  const TRANSITION_MS = 1500; // the backdrop stays up this long after any page change
+  const PLAY_HOLD_MS = 5000; // after a song is clicked, the page loading waits this long
+  const ROWS_WAIT_MS = 3000; // waiting for the artist page's rows after leaving the discography
   const COVER_MAX_MS = 1500; // the longest this view waits for the records view when leaving
   const JUMP_MS = 800; // while a tab's scroll is moving, keep its tab highlighted
   const DEFAULT_COLOR = '#1ed760';
@@ -99,8 +104,41 @@
   const onDiscography = () => routeKind() === 'artist' && location.pathname.includes('/discography');
 
   let leavingUntil = 0; // after the back button, stay hidden while Spotify switches pages
+  let backdrop = null;
+  let backdropPath = '';
+  let transitionUntil = 0;
+
+  // Spotify's pages that the extension's views cover: Home, lyrics, artists,
+  // albums and playlists.
+  function coveredPage() {
+    const path = location.pathname;
+    const lyrics = document.querySelector('[data-testid="lyrics-button"]');
+    return (
+      /^\/(intl-[a-z-]+\/?)?$/i.test(path) ||
+      /\/lyrics\/?$/.test(path) ||
+      Boolean(lyrics && lyrics.getAttribute('aria-pressed') === 'true') ||
+      ROUTE.test(path)
+    );
+  }
+
+  // The backdrop is the extension's dark background, under both views. If
+  // both are off for a moment while Spotify switches pages, it shows
+  // instead of Spotify's own page.
+  function updateBackdrop() {
+    if (location.pathname !== backdropPath) {
+      backdropPath = location.pathname;
+      transitionUntil = Date.now() + TRANSITION_MS;
+    }
+    const aurora = document.documentElement.dataset.srTheme === 'aurora';
+    const stage = document.getElementById('sr-stage');
+    const viewUp = (stage && !stage.hidden) || !page.hidden;
+    backdrop.hidden = !(aurora && (viewUp || coveredPage() || Date.now() < transitionUntil));
+  }
+  // Shown when the listener chose an artist, album or playlist (data-sr-view
+  // is "page", set by stage.js and by the arc) and Spotify is on one.
   function active() {
-    return document.documentElement.dataset.srTheme === 'aurora' && Boolean(routeKind()) && Date.now() >= leavingUntil;
+    const root = document.documentElement;
+    return root.dataset.srTheme === 'aurora' && root.dataset.srView === 'page' && Boolean(routeKind()) && Date.now() >= leavingUntil;
   }
 
   // Library and row thumbnails are 64px; the 300px file keeps them sharp.
@@ -180,6 +218,15 @@
         (el) => el.scrollHeight > el.clientHeight + 50 && /(auto|scroll)/.test(getComputedStyle(el).overflowY)
       ) || null
     );
+  }
+
+  // Switch Spotify's page in place (replacing the current history entry),
+  // for the trips to and from an artist's discography. Never a Back step:
+  // if the entry before belongs to an earlier load of the tab, Back would
+  // leave the page and Chrome would reload Spotify.
+  function switchInPlace(path) {
+    history.replaceState(history.state, '', path);
+    window.dispatchEvent(new PopStateEvent('popstate', { state: history.state }));
   }
 
   // Spotify changes pages through the History API, as its own links do.
@@ -365,8 +412,11 @@
   }
 
   // Scroll the hidden page from top to bottom once, collecting as it goes.
+  // It pauses while the listener has just clicked a song (holdUntil), and
+  // stops if the loading is called off (token).
   function sweep(collect, done) {
     const mine = acc;
+    const token = mine.token;
     const scroller = mainScroller();
     if (!scroller) {
       collect();
@@ -375,7 +425,8 @@
     let steps = 0;
     scroller.scrollTop = 0;
     const step = () => {
-      if (acc !== mine) return; // left the page
+      if (acc !== mine || mine.token !== token) return; // left the page, or called off
+      if (Date.now() < mine.holdUntil) return setTimeout(step, SWEEP_STEP_MS);
       collect();
       const atBottom = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 8;
       if (atBottom || ++steps > SWEEP_MAX_STEPS) {
@@ -390,7 +441,16 @@
 
   // Artist: main page (popular songs, stats) -> discography (releases) -> back.
   function advanceArtist() {
-    if (acc.stage === 'main' && onArtistMain() && Date.now() - acc.readyAt > SWEEP_START_MS) {
+    const held = Date.now() < acc.holdUntil;
+    // The discography trip was called off for a song the listener played:
+    // set out again once they have had a moment.
+    if (acc.stage === 'resume-discography' && onArtistMain() && !held) {
+      acc.stage = 'to-discography';
+      acc.leftAt = Date.now();
+      acc.retried = false;
+      switchInPlace(`${acc.path}/discography/all`);
+    }
+    if (acc.stage === 'main' && onArtistMain() && !held && Date.now() - acc.readyAt > SWEEP_START_MS) {
       acc.stage = 'main-sweep';
       sweep(
         () => {
@@ -401,20 +461,18 @@
         () => {
           acc.stage = 'to-discography';
           acc.leftAt = Date.now();
-          const link = pageQuery(`a[href^="${acc.path}/discography"]`)[0];
-          if (link) link.click();
-          else navigate(`${acc.path}/discography/all`);
+          switchInPlace(`${acc.path}/discography/all`);
         }
       );
     }
-    // The discography page did not open: try once more directly, then make
-    // do with the releases on the artist's own page.
-    if (acc.stage === 'to-discography' && onArtistMain()) {
+    // The discography page did not open: try once more through its link,
+    // then make do with the releases on the artist's own page.
+    if (acc.stage === 'to-discography' && onArtistMain() && !held) {
       const waited = Date.now() - acc.leftAt;
       if (waited > DISCOGRAPHY_RETRY_MS && !acc.retried) {
         acc.retried = true;
-        history.pushState({}, '', `${acc.path}/discography/all`);
-        window.dispatchEvent(new PopStateEvent('popstate', { state: {} }));
+        const link = pageQuery(`a[href^="${acc.path}/discography"]`)[0];
+        if (link) link.click();
       } else if (waited > DISCOGRAPHY_GIVE_UP_MS) {
         acc.stage = 'done';
         useShelfIfEmpty();
@@ -427,7 +485,7 @@
         acc.stage = 'done';
         useShelfIfEmpty();
         log(`artist loaded: ${acc.songs.size} popular songs, ${acc.sleeves.size} releases`);
-        if (onDiscography()) history.back(); // back to the main page, where the songs can be played
+        if (onDiscography()) switchInPlace(acc.path); // back to the main page, where the songs can be played
       });
     }
   }
@@ -463,10 +521,43 @@
 
   // Play a song: its row if Spotify has it drawn, otherwise scroll Spotify's
   // list towards it first (rows far from the scroll position are not drawn).
+  // A song the listener plays comes before the loading: the loading waits a
+  // few seconds, and if it had taken Spotify to the artist's discography
+  // page (where the popular songs are not), it is called off and Spotify
+  // goes back to the artist page, where the song's row can be pressed. The
+  // loading resumes afterwards.
+  function holdLoading() {
+    if (!acc) return;
+    acc.holdUntil = Date.now() + PLAY_HOLD_MS;
+    if (acc.kind === 'artist' && (acc.stage === 'to-discography' || acc.stage === 'discography-sweep')) {
+      acc.token = (acc.token || 0) + 1;
+      acc.stage = 'resume-discography';
+      if (onDiscography()) switchInPlace(acc.path);
+    }
+  }
+
   function playSong(index) {
     const song = songs[index];
     clicked = { title: song.title, until: Date.now() + CLICK_HOLD_MS };
     markPlaying(); // light it up at once; Spotify follows
+    holdLoading();
+    const row = findRow(song);
+    if (row) return pressRow(row);
+    // Back from the discography page: wait for the artist page's rows.
+    if (onDiscography() || !mainRows().length) {
+      const waitedFrom = Date.now();
+      const wait = () => {
+        if (!onDiscography() && mainRows().length) return playFrom(song);
+        if (Date.now() - waitedFrom > ROWS_WAIT_MS) return log('could not reach the row for', song.title);
+        setTimeout(wait, 150);
+      };
+      return setTimeout(wait, 150);
+    }
+    playFrom(song);
+  }
+
+  // Press the song's row, scrolling Spotify's list towards it if it is not drawn.
+  function playFrom(song) {
     const row = findRow(song);
     if (row) return pressRow(row);
     const scroller = mainScroller();
@@ -490,13 +581,10 @@
   // never flashes through while Spotify switches.
   function openRecords() {
     leavingUntil = Date.now() + LEAVING_MS;
-    window.dispatchEvent(new Event('sr:records'));
+    window.dispatchEvent(new Event('sr:records')); // stage.js switches the view and opens the lyrics behind it
     page.hidden = true;
     bar.hidden = true;
     document.documentElement.removeAttribute('data-sr-page');
-    const lyrics = document.querySelector('[data-testid="lyrics-button"]');
-    if (lyrics && !lyrics.disabled && lyrics.getAttribute('aria-pressed') !== 'true') lyrics.click();
-    else navigate('/');
   }
 
   // ---- Colour ----
@@ -532,6 +620,12 @@
   }
 
   function build() {
+    backdrop = el('div');
+    backdrop.id = BACKDROP_ID;
+    backdrop.setAttribute('aria-hidden', 'true');
+    backdrop.hidden = true;
+    document.body.appendChild(backdrop);
+
     page = el('section');
     page.id = PAGE_ID;
     page.hidden = true;
@@ -865,7 +959,7 @@
 
   function newAcc(kind) {
     const fresh = {
-      path: pageKey(), kind, openedAt: Date.now(), readyAt: 0, ready: false, stage: 'main',
+      path: pageKey(), kind, openedAt: Date.now(), readyAt: 0, ready: false, stage: 'main', holdUntil: 0, token: 0,
       header: {}, songs: new Map(), sleeves: new Map(), shelf: new Map()
     };
     if (shell && pageKey() === shell.path) fresh.header = { title: shell.title, image: shell.image, banner: shell.image, creator: '', fromShell: true };
@@ -890,8 +984,25 @@
     return true;
   }
 
+  // The page view was chosen but Spotify has stayed on another kind of page
+  // (Home, say) for a while: go back to the records rather than show nothing.
+  let strandedSince = 0;
+  function checkStranded() {
+    const root = document.documentElement;
+    if (root.dataset.srTheme !== 'aurora' || root.dataset.srView !== 'page' || routeKind()) return (strandedSince = 0);
+    strandedSince = strandedSince || Date.now();
+    if (Date.now() - strandedSince > STRANDED_MS) {
+      strandedSince = 0;
+      window.dispatchEvent(new Event('sr:records'));
+    } else {
+      setTimeout(scheduleTick, 200);
+    }
+  }
+
   function tick() {
     lastTick = Date.now();
+    updateBackdrop();
+    checkStranded();
     const show = active();
     if (keepCovering(show)) return;
     page.hidden = !show;
@@ -913,7 +1024,9 @@
         // before loading finished, start the loading over.
         known.ready = false;
         known.openedAt = Date.now();
-        if (known.stage !== 'done') Object.assign(known, { stage: 'main', retried: false, seeMorePressed: false });
+        if (known.stage !== 'done') {
+          Object.assign(known, { stage: 'main', retried: false, seeMorePressed: false, holdUntil: 0, token: (known.token || 0) + 1 });
+        }
       }
       acc = known || newAcc(kind);
       if (kind === 'artist') artists.set(acc.path, acc);
@@ -1009,7 +1122,10 @@
     if (!document.body) return setTimeout(start, 100);
     build();
     // An arc click says what is being opened, so its name and picture show at once.
+    window.addEventListener('sr:records', () => (transitionUntil = Date.now() + TRANSITION_MS));
     window.addEventListener('sr:open', (event) => {
+      document.documentElement.dataset.srView = 'page';
+      transitionUntil = Date.now() + TRANSITION_MS;
       leavingUntil = 0; // opening something else right after the back button
       shell = event.detail;
       scheduleTick();

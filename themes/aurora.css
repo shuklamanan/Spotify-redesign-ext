@@ -141,3 +141,51 @@ html[data-sr-theme="aurora"] .Root__now-playing-bar {
   opacity: 0 !important;
   pointer-events: none !important;
 }
+
+/* ---- Layering ----
+   The extension's layers sit above anything Spotify draws (its full-screen
+   lyrics and panels included), from the bottom: the backdrop, the records
+   or page view, the library arc, the tabs, the dock. Spotify's menus (the
+   account menu, right-click menus) and dialogs stay on top of them all. */
+#sr-backdrop {
+  display: none;
+}
+
+html[data-sr-theme="aurora"] #sr-backdrop:not([hidden]) {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 2147481000;
+  pointer-events: none;
+  background:
+    radial-gradient(55% 55% at 45% 50%, color-mix(in srgb, var(--sr-song, #1ed760) 30%, transparent), transparent 70%),
+    radial-gradient(45% 55% at 15% 20%, color-mix(in srgb, var(--sr-song, #1ed760) 32%, transparent), transparent 70%),
+    #050806;
+}
+
+html[data-sr-theme="aurora"] [data-tippy-root],
+html[data-sr-theme="aurora"] #context-menu,
+html[data-sr-theme="aurora"] .context-menu,
+html[data-sr-theme="aurora"] [role="menu"],
+html[data-sr-theme="aurora"] [role="dialog"] {
+  z-index: 2147483000 !important;
+}
+
+/* ---- View transitions ----
+   Spotify animates its panels (the Now Playing view opening, its lyrics)
+   with the browser's view transitions. During one, every element with a
+   view-transition-name is lifted into a layer above the whole page, above
+   any z-index, so Spotify's own, unthemed interface flashed over the
+   extension's views. With Aurora on, no part of Spotify's page is lifted
+   out (only the page as a whole takes part, with the extension's layers on
+   top), and the swap is instant. */
+html[data-sr-theme="aurora"] *,
+html[data-sr-theme="aurora"] body {
+  view-transition-name: none !important;
+}
+
+html[data-sr-theme="aurora"]::view-transition-group(*),
+html[data-sr-theme="aurora"]::view-transition-old(*),
+html[data-sr-theme="aurora"]::view-transition-new(*) {
+  animation: none !important;
+}

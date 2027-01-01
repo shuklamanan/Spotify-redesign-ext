@@ -32,7 +32,6 @@
   const LYRIC_SELECTOR = '[data-testid="fullscreen-lyric"]';
   const LYRICS_PAGE_RETRY_MS = 4000; // leave Spotify time to update its button
   const HIDE_DELAY_MS = 700; // off its pages this long before the view hides
-  const GOING_HOME_MS = 3000; // how long the back button keeps this view up while Spotify switches
   const INTENT_MS = 6000; // how long a pressed previous/next decides the slide direction
   const LYRICS_POLL_MS = 250;
   const LYRICS_FOLLOW_PAUSE_MS = 4000;
@@ -121,17 +120,26 @@
     return [...document.querySelectorAll(selector)].filter(outsidePanels);
   }
 
+  // The lyrics button in Spotify's (hidden) bottom bar.
   function lyricsButton() {
-    return document.querySelector('[data-testid="lyrics-button"]');
+    return (
+      document.querySelector('[data-testid="now-playing-bar"] [data-testid="lyrics-button"]') ||
+      pageQuery('[data-testid="lyrics-button"]')[0] ||
+      null
+    );
   }
 
   // Judged from Spotify's own lyrics button and page, not the address, which
   // can carry a region prefix.
+  // Whether Spotify's lyrics are open. In some Spotify versions opening them
+  // does not change the address, so it is judged from the bottom bar's lyrics
+  // button (the Now Playing panel has a lyrics button of its own, which does
+  // not count) and from whether lyric lines can actually be read here.
   function isLyricsPageOpen() {
     const button = lyricsButton();
     if (button && (button.getAttribute('aria-pressed') === 'true' || button.dataset.active === 'true')) return true;
     if (/\/lyrics\/?$/.test(location.pathname)) return true;
-    return pageQuery('[style*="--lyrics-color-background"]').length > 0;
+    return lyricLinesOnPage().length > 0 || pageQuery('[style*="--lyrics-color-background"]').length > 0;
   }
 
   function isHomePage() {
@@ -142,15 +150,45 @@
   // (playlists, artists, …) shows through as normal. Right after the page
   // view's back button it also shows at once, before Spotify has finished
   // switching pages, so the old page never flashes in between.
-  let goingHomeUntil = 0;
+  // Which view shows is the listener's choice, kept on <html> as
+  // data-sr-view: "records" (Disc / Lyrics) or "page" (an artist, album or
+  // playlist). It does not follow Spotify's address, which the extension
+  // changes behind the scenes (lyrics, discography trips); only the
+  // extension's own controls change it.
+  const PAGE_ROUTE = /\/(artist|album|playlist)\/[A-Za-z0-9]+|\/collection\/tracks/;
+  function currentView() {
+    return document.documentElement.dataset.srView || 'records';
+  }
+
+  function setView(view) {
+    document.documentElement.dataset.srView = view;
+  }
+
   function onHome() {
-    if (document.documentElement.dataset.srTheme !== 'aurora') return false;
-    return isHomePage() || isLyricsPageOpen() || Date.now() < goingHomeUntil;
+    return document.documentElement.dataset.srTheme === 'aurora' && currentView() === 'records';
   }
 
   function navigate(path) {
     history.pushState({}, '', path);
     window.dispatchEvent(new PopStateEvent('popstate', { state: {} }));
+  }
+
+  // Open Spotify's lyrics behind the records, pressing its button at most
+  // once per song per visit to the records: the button toggles, so a second
+  // press (while Spotify is still loading them, say) would close them again.
+  // Spotify keeps its lyrics open from song to song, so once they have been
+  // seen open during a visit, the button is not pressed again in it.
+  let lyricsPressedFor = null;
+  let recordsVisit = 0;
+  let lyricsSeenInVisit = -1;
+  function tryOpenLyrics() {
+    if (isLyricsPageOpen()) {
+      lyricsSeenInVisit = recordsVisit;
+      return;
+    }
+    const key = `${recordsVisit}|${keyOf(current)}`;
+    if (lyricsSeenInVisit === recordsVisit || lyricsPressedFor === key) return;
+    if (openLyricsPage()) lyricsPressedFor = key;
   }
 
   // Put Spotify on its lyrics page (behind the view) with its own button.
@@ -694,10 +732,10 @@
 
   function openMode(next) {
     mode = next;
-    // Open Spotify's lyrics page behind the view; from another page fall back
-    // to Home, where the retry in tick() takes over.
-    if (!openLyricsPage() && !onHome()) navigate('/');
-    lyricsPageTriedAt = 0;
+    if (currentView() !== 'records') recordsVisit++;
+    setView('records');
+    tryOpenLyrics(); // behind the view; the retry in tick() takes over if it is not ready
+    lyricsPageTriedAt = Date.now();
     activeLine = -2; // re-centre the lyrics
     lyricsScrolledAt = 0;
     applyMode();
@@ -1049,23 +1087,29 @@
     updateTimeLabel();
     stage.toggleAttribute('data-playing', playing);
     dock.toggleAttribute('data-playing', playing);
-    // On Home, keep trying to move Spotify to its lyrics page behind the view:
+    // On the records view, keep trying to open Spotify's lyrics behind it:
     // its lyrics button can take a while to appear (and stays disabled for
     // songs without lyrics).
-    if (current && isHomePage() && !isLyricsPageOpen() && onHome() && Date.now() - lyricsPageTriedAt > LYRICS_PAGE_RETRY_MS) {
+    if (current && onHome() && Date.now() - lyricsPageTriedAt > LYRICS_PAGE_RETRY_MS) {
       lyricsPageTriedAt = Date.now();
-      openLyricsPage();
+      tryOpenLyrics();
     }
     place();
   }
 
   function start() {
     if (!document.body) return setTimeout(start, 100);
+    if (!document.documentElement.dataset.srView) setView(PAGE_ROUTE.test(location.pathname) ? 'page' : 'records');
     window.addEventListener('sr:records', () => {
-      goingHomeUntil = Date.now() + GOING_HOME_MS;
+      recordsVisit++;
+      setView('records');
+      lyricsPageTriedAt = Date.now();
+      tryOpenLyrics();
       place();
     });
-    window.addEventListener('sr:open', () => (goingHomeUntil = 0));
+    window.addEventListener('sr:open', () => setView('page'));
+    // History changes never pick the view: Spotify goes back on its own
+    // (closing its lyrics does), which looks just like the browser's button.
     window.addEventListener('popstate', () => setTimeout(place, 0));
     buildStage();
     bindProgressRing();

@@ -18,7 +18,7 @@ html[data-sr-theme="aurora"] #sr-stage:not([hidden]) {
   display: block;
   position: fixed;
   inset: 0;
-  z-index: 10;
+  z-index: 2147481010; /* above anything Spotify draws; see aurora.css */
   overflow: hidden;
   container-type: size;
   background:
@@ -383,7 +383,7 @@ html[data-sr-theme="aurora"] #sr-pagebar:not([hidden]) {
   top: 14px;
   left: calc((100% - 84px) / 2);
   transform: translateX(-50%);
-  z-index: 28;
+  z-index: 2147481030;
   font-family: var(--sr-font);
 }
 
@@ -472,7 +472,7 @@ html[data-sr-theme="aurora"] #sr-dock {
   position: fixed;
   left: 50%;
   bottom: 0;
-  z-index: 30;
+  z-index: 2147481040;
   width: 240px;
   height: 30px; /* hover area around the line */
   transform: translateX(-50%);
