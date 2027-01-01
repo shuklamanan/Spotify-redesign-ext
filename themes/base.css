@@ -1,0 +1,178 @@
+/*
+ * Shared reskin layer. Each theme only defines --sr-* tokens on
+ * html[data-sr-theme="name"]; this file maps them onto Spotify's own
+ * "encore" design tokens and a few stable data-testid hooks.
+ * Nothing here hides or moves controls, so every feature keeps working.
+ */
+
+/* ---- Spotify colour tokens -> theme tokens ---- */
+html[data-sr-theme] .encore-dark-theme,
+html[data-sr-theme] .encore-dark-theme .encore-base-set,
+html[data-sr-theme] .encore-dark-theme .encore-muted-accent-set {
+  --background-base: var(--sr-bg) !important;
+  --background-highlight: var(--sr-surface-2) !important;
+  --background-press: var(--sr-surface) !important;
+  --background-elevated-base: var(--sr-surface) !important;
+  --background-elevated-highlight: var(--sr-surface-2) !important;
+  --background-elevated-press: var(--sr-surface) !important;
+  --background-tinted-base: var(--sr-tint) !important;
+  --background-tinted-highlight: var(--sr-tint-2) !important;
+  --background-tinted-press: var(--sr-tint) !important;
+  --text-base: var(--sr-text) !important;
+  --text-subdued: var(--sr-muted) !important;
+  --text-bright-accent: var(--sr-accent) !important;
+  --essential-base: var(--sr-text) !important;
+  --essential-subdued: var(--sr-muted) !important;
+  --essential-bright-accent: var(--sr-accent) !important;
+  --decorative-base: var(--sr-text) !important;
+  --decorative-subdued: var(--sr-line) !important;
+}
+
+html[data-sr-theme] .encore-dark-theme .encore-bright-accent-set {
+  --background-base: var(--sr-accent) !important;
+  --background-highlight: var(--sr-accent-hi) !important;
+  --background-press: var(--sr-accent) !important;
+  --text-base: var(--sr-accent-ink) !important;
+  --essential-base: var(--sr-accent-ink) !important;
+}
+
+/* ---- Typography ---- */
+html[data-sr-theme],
+html[data-sr-theme] body {
+  --encore-title-font-stack: var(--sr-display) !important;
+  --encore-body-font-stack: var(--sr-font) !important;
+  --encore-variable-font-stack: var(--sr-font) !important;
+}
+
+html[data-sr-theme] body {
+  font-family: var(--sr-font) !important;
+  background: var(--sr-page) !important;
+  color: var(--sr-text);
+}
+
+html[data-sr-theme] h1,
+html[data-sr-theme] h2,
+html[data-sr-theme] [data-encore-id="type"][class*="title"] {
+  font-family: var(--sr-display) !important;
+}
+
+/* ---- Layout shell ---- */
+html[data-sr-theme] #main,
+html[data-sr-theme] .Root,
+html[data-sr-theme] .Root__top-container {
+  background: transparent !important;
+}
+
+html[data-sr-theme] [data-testid="left-sidebar"],
+html[data-sr-theme] #Desktop_LeftSidebar_Id,
+html[data-sr-theme] .Root__main-view,
+html[data-sr-theme] .Root__right-sidebar > div,
+html[data-sr-theme] [data-testid="NPV_Panel_OpenDiv"] {
+  background: var(--sr-panel) !important;
+  border: var(--sr-panel-border) !important;
+  border-radius: var(--sr-radius) !important;
+  box-shadow: var(--sr-panel-shadow);
+  backdrop-filter: var(--sr-blur);
+  -webkit-backdrop-filter: var(--sr-blur);
+}
+
+html[data-sr-theme] .main-view-container,
+html[data-sr-theme] .main-view-container__scroll-node,
+html[data-sr-theme] [data-testid="left-sidebar"] > *,
+html[data-sr-theme] #Desktop_LeftSidebar_Id > nav {
+  background: transparent !important;
+}
+
+/* Top search bar */
+html[data-sr-theme] #global-nav-bar,
+html[data-sr-theme] [data-testid="top-bar"] {
+  background: transparent !important;
+}
+
+html[data-sr-theme] [data-testid="search-input"],
+html[data-sr-theme] input[data-encore-id="formInput"] {
+  background: var(--sr-surface) !important;
+  color: var(--sr-text) !important;
+  border: var(--sr-panel-border) !important;
+  border-radius: var(--sr-control-radius) !important;
+}
+
+/* ---- Now-playing bar ---- */
+html[data-sr-theme] [data-testid="now-playing-bar"],
+html[data-sr-theme] .Root__now-playing-bar,
+html[data-sr-theme] footer[data-testid="now-playing-bar"] {
+  background: var(--sr-bar) !important;
+  border-top: var(--sr-bar-border);
+  backdrop-filter: var(--sr-blur);
+  -webkit-backdrop-filter: var(--sr-blur);
+}
+
+html[data-sr-theme] [data-testid="control-button-playpause"] {
+  background: var(--sr-accent) !important;
+  color: var(--sr-accent-ink) !important;
+  border-radius: var(--sr-play-radius) !important;
+  box-shadow: var(--sr-play-glow);
+}
+
+html[data-sr-theme] [data-testid="control-button-playpause"] svg {
+  fill: var(--sr-accent-ink) !important;
+}
+
+html[data-sr-theme] [data-testid="play-button"] {
+  background: var(--sr-accent) !important;
+  color: var(--sr-accent-ink) !important;
+  border-radius: var(--sr-play-radius) !important;
+  box-shadow: var(--sr-play-glow);
+}
+
+html[data-sr-theme] [data-testid="play-button"] svg {
+  fill: var(--sr-accent-ink) !important;
+}
+
+html[data-sr-theme] [data-testid="progress-bar"],
+html[data-sr-theme] [data-testid="playback-progressbar"] [data-testid="progress-bar"],
+html[data-sr-theme] [data-testid="volume-bar"] [data-testid="progress-bar"] {
+  --fg-color: var(--sr-accent) !important;
+  --bg-color: var(--sr-line) !important;
+  --is-active-fg-color: var(--sr-accent-hi) !important;
+}
+
+html[data-sr-theme] [data-testid="playback-position"],
+html[data-sr-theme] [data-testid="playback-duration"] {
+  font-family: var(--sr-mono) !important;
+  font-variant-numeric: tabular-nums;
+  color: var(--sr-time) !important;
+}
+
+/* ---- Track lists ---- */
+html[data-sr-theme] [data-testid="tracklist-row"] {
+  border-radius: var(--sr-control-radius) !important;
+  transition: background-color 0.15s ease;
+}
+
+html[data-sr-theme] [data-testid="tracklist-row"]:hover,
+html[data-sr-theme] [data-testid="tracklist-row"][aria-selected="true"] {
+  background: var(--sr-surface-2) !important;
+}
+
+/* Cards (albums, playlists, artists) */
+html[data-sr-theme] [data-encore-id="card"] {
+  background: var(--sr-card) !important;
+  border-radius: var(--sr-radius) !important;
+}
+
+html[data-sr-theme] [data-encore-id="card"]:hover {
+  background: var(--sr-surface-2) !important;
+}
+
+html[data-sr-theme] [data-testid="cover-art-image"],
+html[data-sr-theme] [data-testid="card-image"],
+html[data-sr-theme] [data-testid="entity-image"] {
+  border-radius: var(--sr-art-radius) !important;
+}
+
+/* Scrollbars */
+html[data-sr-theme] ::-webkit-scrollbar-thumb {
+  background: var(--sr-line) !important;
+  border-radius: 8px;
+}

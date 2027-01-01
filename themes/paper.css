@@ -1,0 +1,57 @@
+/* Paper: a bright Swiss-poster look. Cool white, black ink rules, one signal blue. */
+html[data-sr-theme="paper"] {
+  --sr-page: #e9ebef;
+  --sr-bg: #f6f7f9;
+  --sr-panel: #f6f7f9;
+  --sr-surface: #ffffff;
+  --sr-surface-2: #e3e7ff;
+  --sr-card: #ffffff;
+  --sr-tint: #e9ebef;
+  --sr-tint-2: #dfe2e8;
+  --sr-text: #101114;
+  --sr-muted: #5b606b;
+  --sr-time: #101114;
+  --sr-line: #c9cdd6;
+  --sr-accent: #1f3bff;
+  --sr-accent-hi: #4058ff;
+  --sr-accent-ink: #ffffff;
+  --sr-bar: #ffffff;
+  --sr-bar-border: 2px solid #101114;
+  --sr-panel-border: 1.5px solid #101114;
+  --sr-panel-shadow: 4px 4px 0 #101114;
+  --sr-blur: none;
+  --sr-radius: 0;
+  --sr-control-radius: 0;
+  --sr-art-radius: 0;
+  --sr-play-radius: 0;
+  --sr-play-glow: 3px 3px 0 #101114;
+  --sr-font: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --sr-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --sr-mono: "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+
+html[data-sr-theme="paper"] h1 {
+  font-weight: 900 !important;
+  letter-spacing: -0.03em;
+}
+
+/* Icons are drawn with currentColor; make sure they follow the dark ink. */
+html[data-sr-theme="paper"] [data-testid="now-playing-bar"] button:not([data-testid="control-button-playpause"]),
+html[data-sr-theme="paper"] [data-testid="left-sidebar"] button {
+  color: var(--sr-text) !important;
+}
+
+/* Album headers paint an inline colour wash; fade it so dark ink stays readable on top. */
+html[data-sr-theme="paper"] .main-view-container [data-testid="background-image"],
+html[data-sr-theme="paper"] .main-view-container [style*="--background-color"] {
+  opacity: 0.3;
+}
+
+html[data-sr-theme="paper"] [data-encore-id="card"] {
+  border: 1.5px solid #101114;
+}
+
+html[data-sr-theme="paper"] [data-testid="tracklist-row"]:hover {
+  box-shadow: inset 4px 0 0 var(--sr-accent);
+}

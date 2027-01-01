@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Spotify Reskin</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <h1>Spotify Reskin</h1>
+    <p id="status" class="status status--idle">Checking this tab…</p>
+  </header>
+
+  <fieldset id="themes">
+    <legend>Theme</legend>
+    <label class="theme">
+      <input type="radio" name="theme" value="aurora">
+      <span class="swatch" style="background: linear-gradient(135deg, #000 35%, #1ed760 70%, #b4f8c8)"></span>
+      <span><strong>Aurora</strong><small>Spotify green on black, disc stage on Home</small></span>
+    </label>
+    <label class="theme">
+      <input type="radio" name="theme" value="receiver">
+      <span class="swatch" style="background: linear-gradient(135deg, #24180f 55%, #ffb547)"></span>
+      <span><strong>Receiver</strong><small>Walnut hi-fi with amber readouts</small></span>
+    </label>
+    <label class="theme">
+      <input type="radio" name="theme" value="paper">
+      <span class="swatch" style="background: linear-gradient(135deg, #f6f7f9 55%, #1f3bff); border-color: #101114"></span>
+      <span><strong>Paper</strong><small>Bright Swiss poster, black ink, blue</small></span>
+    </label>
+    <label class="theme">
+      <input type="radio" name="theme" value="off">
+      <span class="swatch" style="background: #121212"></span>
+      <span><strong>Off</strong><small>Original Spotify look</small></span>
+    </label>
+  </fieldset>
+
+  <p id="last" class="last"></p>
+  <script src="popup.js"></script>
+</body>
+</html>

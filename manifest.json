@@ -1,0 +1,43 @@
+{
+  "manifest_version": 3,
+  "name": "Spotify Reskin",
+  "version": "1.0.0",
+  "description": "Detects the Spotify web player and gives it a new look. Playback, search and library work as before.",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "https://open.spotify.com/*",
+    "https://*.scdn.co/*",
+    "https://*.spotifycdn.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://open.spotify.com/*"
+      ],
+      "js": [
+        "content.js",
+        "color.js",
+        "stage.js",
+        "arc.js"
+      ],
+      "css": [
+        "themes/base.css",
+        "themes/aurora.css",
+        "themes/receiver.css",
+        "themes/paper.css",
+        "themes/stage.css",
+        "themes/arc.css"
+      ],
+      "run_at": "document_start"
+    }
+  ],
+  "action": {
+    "default_title": "Spotify Reskin",
+    "default_popup": "popup/popup.html"
+  }
+}

@@ -1,0 +1,626 @@
+/* Disc / lyrics view, glass top bar and bottom dock for the Aurora theme.
+   Built by stage.js. --sr-song is the current song's colour; --disc-color is
+   each record's own. */
+#sr-stage {
+  display: none;
+}
+
+/* Full screen: dark, with glows in the song's colour. The tabs (top) and the
+   library arc on the right (84px) sit on top of it. */
+html[data-sr-theme="aurora"] #sr-stage:not([hidden]) {
+  --d: min(52cqh, 34cqw);
+  --stage-x: calc((100% - 84px) / 2);
+  --stage-y: calc(50% + 8px);
+  --side-x: calc(var(--d) * 1.02);
+  --side-scale: 0.42;
+  --muted: rgba(255, 255, 255, 0.72);
+
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+  container-type: size;
+  background:
+    radial-gradient(55% 55% at var(--stage-x) 50%, color-mix(in srgb, var(--sr-song) 30%, transparent), transparent 70%),
+    radial-gradient(45% 55% at 15% 20%, color-mix(in srgb, var(--sr-song) 32%, transparent), transparent 70%),
+    radial-gradient(40% 50% at 85% 85%, color-mix(in srgb, var(--sr-song) 22%, transparent), transparent 70%),
+    #050806;
+  color: #fff;
+  font-family: var(--sr-font);
+}
+
+/* Lyrics tab: the record moves left and shrinks, centred (with its caption)
+   in the space left of the lyrics panel, which starts at 46%. */
+html[data-sr-theme="aurora"] #sr-stage[data-mode="lyrics"]:not([hidden]) {
+  --d: min(44cqh, 26cqw);
+  --stage-x: 23%;
+  --stage-y: calc(50% - 36px);
+}
+
+#sr-stage[data-mode="lyrics"] .sr-disc[data-pos="left"],
+#sr-stage[data-mode="lyrics"] .sr-disc[data-pos="right"],
+#sr-stage[data-mode="lyrics"] .sr-cap {
+  opacity: 0 !important;
+  pointer-events: none;
+}
+
+/* ---- Records ---- */
+#sr-stage .sr-disc {
+  all: unset;
+  box-sizing: border-box;
+  position: absolute;
+  left: var(--stage-x);
+  top: var(--stage-y);
+  width: var(--d);
+  height: var(--d);
+  margin: calc(var(--d) / -2) 0 0 calc(var(--d) / -2);
+  border-radius: 50%;
+  cursor: pointer;
+  transition:
+    transform 0.7s cubic-bezier(0.22, 0.8, 0.24, 1),
+    left 0.7s cubic-bezier(0.22, 0.8, 0.24, 1),
+    width 0.7s cubic-bezier(0.22, 0.8, 0.24, 1),
+    height 0.7s cubic-bezier(0.22, 0.8, 0.24, 1),
+    margin 0.7s cubic-bezier(0.22, 0.8, 0.24, 1),
+    opacity 0.7s ease,
+    filter 0.7s ease;
+  will-change: transform;
+}
+
+#sr-stage .sr-disc[hidden] {
+  display: none;
+}
+
+#sr-stage .sr-disc:focus-visible {
+  outline: 3px solid var(--sr-green-light);
+  outline-offset: 6px;
+}
+
+#sr-stage .sr-disc[data-pos="center"] {
+  transform: translateX(0) scale(1);
+  z-index: 2;
+}
+
+#sr-stage .sr-disc[data-pos="left"],
+#sr-stage .sr-disc[data-pos="right"] {
+  opacity: 0.8;
+  filter: grayscale(0.35) brightness(0.75);
+  z-index: 1;
+}
+
+#sr-stage .sr-disc[data-pos="left"] { transform: translateX(calc(var(--side-x) * -1)) scale(var(--side-scale)); }
+#sr-stage .sr-disc[data-pos="right"] { transform: translateX(var(--side-x)) scale(var(--side-scale)); }
+
+#sr-stage .sr-disc[data-pos="left"]:hover,
+#sr-stage .sr-disc[data-pos="right"]:hover {
+  opacity: 1;
+  filter: none;
+}
+
+#sr-stage .sr-disc[data-pos="left"]:hover { transform: translateX(calc(var(--side-x) * -1)) scale(calc(var(--side-scale) + 0.05)); }
+#sr-stage .sr-disc[data-pos="right"]:hover { transform: translateX(var(--side-x)) scale(calc(var(--side-scale) + 0.05)); }
+
+#sr-stage .sr-disc[data-pos="far-left"],
+#sr-stage .sr-disc[data-pos="far-right"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+#sr-stage .sr-disc[data-pos="far-left"] { transform: translateX(calc(var(--side-x) * -1.7)) scale(0.2); }
+#sr-stage .sr-disc[data-pos="far-right"] { transform: translateX(calc(var(--side-x) * 1.7)) scale(0.2); }
+
+/* Vinyl with grooves */
+#sr-stage .sr-vinyl {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, transparent 0 41%, rgba(255, 255, 255, 0.08) 41.5%, transparent 43%),
+    repeating-radial-gradient(circle, #0a0a0a 0 2px, #171717 2px 3px);
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--disc-color, #1ed760) 70%, transparent),
+    0 0 46px color-mix(in srgb, var(--disc-color, #1ed760) 45%, transparent),
+    0 30px 60px rgba(0, 0, 0, 0.65);
+  transition: box-shadow 0.8s ease;
+  animation: sr-spin 5s linear infinite;
+  animation-play-state: paused;
+}
+
+#sr-stage[data-playing] .sr-disc[data-pos="center"] .sr-vinyl {
+  animation-play-state: running;
+}
+
+/* Volume ring: dancing bars drawn on a canvas around the current record */
+#sr-stage .sr-ring {
+  position: absolute;
+  left: var(--stage-x);
+  top: var(--stage-y);
+  width: calc(var(--d) * 1.4);
+  height: calc(var(--d) * 1.4);
+  transform: translate(-50%, -50%);
+  z-index: 3;
+  pointer-events: none;
+  transition: opacity 0.35s ease, left 0.7s cubic-bezier(0.22, 0.8, 0.24, 1), width 0.7s ease, height 0.7s ease;
+}
+
+#sr-stage[data-switching] .sr-ring {
+  opacity: 0;
+}
+
+/* Fixed light sheen that the grooves turn under */
+#sr-stage .sr-disc::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  background: conic-gradient(
+    from 20deg,
+    transparent 0 8%,
+    rgba(180, 248, 200, 0.12) 13%,
+    transparent 20% 55%,
+    rgba(180, 248, 200, 0.09) 61%,
+    transparent 68%
+  );
+}
+
+/* Label: the song's album art, filling the middle of the record */
+#sr-stage .sr-label {
+  position: absolute;
+  inset: 22%;
+  border-radius: 50%;
+  background-color: var(--sr-green);
+  background-size: cover;
+  background-position: center;
+  box-shadow: 0 0 0 3px #000, 0 0 0 5px var(--disc-color, #1ed760);
+  transition: box-shadow 0.8s ease;
+}
+
+#sr-stage .sr-label--empty {
+  background-image: radial-gradient(circle, var(--sr-green-light), var(--sr-green) 70%);
+}
+
+
+@keyframes sr-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ---- Captions ---- */
+#sr-stage .sr-now,
+#sr-stage .sr-cap {
+  position: absolute;
+  display: grid;
+  gap: 2px;
+  text-align: center;
+  transition: opacity 0.35s ease, left 0.7s cubic-bezier(0.22, 0.8, 0.24, 1), top 0.7s cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+
+#sr-stage[data-switching] .sr-now,
+#sr-stage[data-switching] .sr-cap {
+  opacity: 0;
+}
+
+#sr-stage [hidden] {
+  display: none;
+}
+
+#sr-stage .sr-now {
+  left: var(--stage-x);
+  top: calc(var(--stage-y) + var(--d) * 0.62 + 12px); /* clear of the bars around the record */
+  transform: translateX(-50%);
+  width: min(80%, 560px);
+}
+
+#sr-stage[data-mode="lyrics"] .sr-now {
+  width: 40%;
+}
+
+/* Song times: only while the progress ring is hovered or dragged. The line
+   keeps its space so the caption does not jump. */
+#sr-stage .sr-now .sr-time {
+  margin-top: 6px;
+  font-family: var(--sr-mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s;
+}
+
+#sr-stage .sr-now .sr-time.is-shown {
+  visibility: visible;
+  opacity: 0.9;
+  transform: none;
+}
+
+#sr-stage.sr-ring-hover {
+  cursor: pointer;
+}
+
+#sr-stage .sr-now b {
+  font-family: var(--sr-display);
+  font-size: clamp(18px, 3cqw, 30px);
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+#sr-stage .sr-now span {
+  color: var(--muted);
+  font-size: clamp(13px, 1.6cqw, 16px);
+}
+
+#sr-stage .sr-cap {
+  top: calc(var(--stage-y) + var(--d) * var(--side-scale) / 2 + 16px);
+  width: calc(var(--d) * 0.6);
+  font-size: 12px;
+}
+
+#sr-stage .sr-cap--left { left: calc(var(--stage-x) - var(--side-x)); transform: translateX(-50%); }
+#sr-stage .sr-cap--right { left: calc(var(--stage-x) + var(--side-x)); transform: translateX(-50%); }
+
+#sr-stage .sr-cap small {
+  color: var(--sr-green-light);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+}
+
+#sr-stage .sr-cap b {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#sr-stage .sr-cap span {
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+
+
+/* ---- Lyrics panel (Lyrics tab): plain, straight on the background,
+   fading at the top and bottom; scrollable with the scrollbar hidden ---- */
+#sr-stage .sr-lyrics {
+  position: absolute;
+  left: 46%;
+  right: 104px;
+  top: 76px;
+  bottom: 56px;
+  padding-inline: 8px;
+  overflow-x: hidden; /* the enlarged current line must not make it scroll sideways */
+  overflow-y: auto;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(transparent, #000 14%, #000 80%, transparent);
+  mask-image: linear-gradient(transparent, #000 14%, #000 80%, transparent);
+  opacity: 0;
+  transform: translateX(40px);
+  pointer-events: none;
+  transition: opacity 0.5s ease, transform 0.7s cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+
+#sr-stage .sr-lyrics::-webkit-scrollbar {
+  display: none;
+}
+
+#sr-stage[data-mode="lyrics"] .sr-lyrics {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+#sr-stage .sr-lyrics-track {
+  display: grid;
+  gap: 14px;
+  padding-block: 30cqh; /* lets the first and last lines reach the middle */
+}
+
+#sr-stage .sr-lyric {
+  margin: 0;
+  font-family: var(--sr-display);
+  font-size: clamp(20px, 2.6cqw, 34px);
+  font-weight: 700;
+  line-height: 1.3;
+  text-wrap: balance;
+  color: rgba(255, 255, 255, 0.42);
+  cursor: pointer;
+  transform-origin: left center;
+  transition: color 0.35s ease, transform 0.35s ease, text-shadow 0.35s ease;
+}
+
+#sr-stage .sr-lyric:hover {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+#sr-stage .sr-lyric.is-passed {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+#sr-stage .sr-lyric.is-active {
+  color: #fff;
+  transform: scale(1.04);
+  text-shadow: 0 0 24px color-mix(in srgb, var(--sr-song) 60%, transparent);
+}
+
+#sr-stage .sr-lyrics-empty[hidden] {
+  display: none;
+}
+
+#sr-stage .sr-lyrics-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  font-size: 18px;
+  color: var(--muted);
+  text-align: center;
+}
+
+#sr-stage .sr-probe {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+/* ---- Disc / Lyrics tabs, floating at the top centre (no bar) ---- */
+#sr-topbar {
+  display: none;
+}
+
+html[data-sr-theme="aurora"] #sr-topbar,
+html[data-sr-theme="aurora"] #sr-pagebar:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: fixed;
+  top: 14px;
+  left: calc((100% - 84px) / 2);
+  transform: translateX(-50%);
+  z-index: 28;
+  font-family: var(--sr-font);
+}
+
+#sr-topbar .sr-tabs,
+#sr-pagebar .sr-tabs {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.32);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+}
+
+#sr-topbar .sr-tabs button,
+#sr-pagebar .sr-tabs button {
+  all: unset;
+  position: relative;
+  z-index: 1;
+  min-width: 96px;
+  padding: 8px 18px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.75);
+  cursor: pointer;
+  border-radius: 999px;
+  transition: color 0.2s ease;
+}
+
+#sr-topbar .sr-tabs button[aria-selected="true"],
+#sr-pagebar .sr-tabs button[aria-selected="true"] {
+  color: #000;
+}
+
+#sr-topbar .sr-tabs button:focus-visible,
+#sr-pagebar .sr-tabs button:focus-visible {
+  outline: 2px solid var(--sr-green-light);
+  outline-offset: 2px;
+}
+
+/* Sliding pill behind the selected tab. */
+#sr-topbar .sr-tab-indicator,
+#sr-pagebar .sr-tab-indicator {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 4px);
+  border-radius: 999px;
+  background: var(--sr-green);
+  box-shadow: 0 0 16px rgba(30, 215, 96, 0.45);
+  opacity: 0;
+  transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease;
+}
+
+#sr-topbar[data-active="disc"] .sr-tab-indicator,
+#sr-topbar[data-active="lyrics"] .sr-tab-indicator,
+#sr-pagebar[data-active] .sr-tab-indicator {
+  opacity: 1;
+}
+
+#sr-topbar[data-active="lyrics"] .sr-tab-indicator,
+#sr-pagebar[data-active="more"] .sr-tab-indicator {
+  transform: translateX(100%);
+}
+
+/* ---- Dock: a thin line at the bottom that splits into three circles ---- */
+@property --sr-orbit {
+  syntax: "<angle>";
+  inherits: true;
+  initial-value: 0deg;
+}
+
+#sr-dock {
+  display: none;
+}
+
+html[data-sr-theme="aurora"] #sr-dock {
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  display: block;
+  position: fixed;
+  left: 50%;
+  bottom: 0;
+  z-index: 30;
+  width: 240px;
+  height: 30px; /* hover area around the line */
+  transform: translateX(-50%);
+}
+
+html[data-sr-theme="aurora"] #sr-dock.is-open {
+  width: 260px;
+  height: 100px;
+}
+
+#sr-dock .sr-line {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  width: 134px;
+  height: 5px;
+  transform: translateX(-50%);
+  border-radius: 3px;
+  background: rgba(239, 255, 244, 0.7);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--sr-song) 50%, transparent);
+  transition: width 0.3s ease, opacity 0.25s ease;
+}
+
+#sr-dock.is-open .sr-line {
+  width: 40px;
+  opacity: 0;
+}
+
+#sr-dock .sr-controls {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 20px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  pointer-events: none;
+}
+
+#sr-dock.is-open .sr-controls {
+  pointer-events: auto;
+}
+
+/* Each control is its own circle with a turning colour edge. Closed,
+   they sit squashed into the middle of the line. */
+#sr-dock .sr-controls button {
+  all: unset;
+  --fill: rgba(6, 10, 8, 0.86);
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1.5px solid transparent;
+  cursor: pointer;
+  color: var(--sr-green-light);
+  background:
+    linear-gradient(var(--fill), var(--fill)) padding-box,
+    conic-gradient(from var(--sr-orbit), var(--sr-song), #1ed760, #b4f8c8, var(--sr-song)) border-box;
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  opacity: 0;
+  filter: blur(6px);
+  transform: translate(var(--from-x, 0), 16px) scale(0.3);
+  transition: opacity 0.15s ease, filter 0.15s ease, transform 0.2s ease;
+}
+
+#sr-dock .sr-controls [data-action="previous"] { --from-x: 56px; }
+#sr-dock .sr-controls [data-action="next"] { --from-x: -56px; }
+
+#sr-dock.is-open .sr-controls button {
+  opacity: 1;
+  filter: none; /* a filter here would switch off the glass blur */
+  transform: none;
+  box-shadow:
+    0 0 16px color-mix(in srgb, var(--sr-song) 55%, transparent),
+    0 6px 16px rgba(0, 0, 0, 0.5);
+  transition:
+    opacity 0.3s ease,
+    filter 0.3s ease,
+    transform 0.55s var(--spring);
+  animation: sr-orbit 4s linear infinite, sr-siri-pulse 0.9s ease-out;
+}
+
+/* Play/pause pops first, then the two sides fly out of it. */
+#sr-dock.is-open .sr-controls [data-action="previous"],
+#sr-dock.is-open .sr-controls [data-action="next"] {
+  transition-delay: 0.08s;
+  animation-delay: 0s, 0.08s;
+}
+
+@keyframes sr-orbit {
+  to { --sr-orbit: 360deg; }
+}
+
+@keyframes sr-siri-pulse {
+  0% { box-shadow: 0 0 0 color-mix(in srgb, var(--sr-song) 0%, transparent), 0 6px 16px rgba(0, 0, 0, 0.5); }
+  40% { box-shadow: 0 0 34px color-mix(in srgb, var(--sr-song) 90%, transparent), 0 6px 16px rgba(0, 0, 0, 0.5); }
+  100% { box-shadow: 0 0 16px color-mix(in srgb, var(--sr-song) 55%, transparent), 0 6px 16px rgba(0, 0, 0, 0.5); }
+}
+
+#sr-dock .sr-controls button:hover {
+  --fill: rgba(28, 40, 32, 0.92);
+}
+
+#sr-dock .sr-controls button:focus-visible {
+  outline: 2px solid var(--sr-green-light);
+  outline-offset: 3px;
+}
+
+#sr-dock .sr-controls svg {
+  width: 15px;
+  height: 15px;
+  fill: currentColor;
+}
+
+#sr-dock .sr-controls .sr-play {
+  --fill: var(--sr-green);
+  width: 50px;
+  height: 50px;
+  color: #000;
+}
+
+#sr-dock .sr-controls .sr-play:hover {
+  --fill: #3be477;
+}
+
+#sr-dock .sr-controls .sr-play svg {
+  width: 18px;
+  height: 18px;
+}
+
+#sr-dock .sr-icon-pause,
+#sr-dock[data-playing] .sr-icon-play {
+  display: none;
+}
+
+#sr-dock[data-playing] .sr-icon-pause {
+  display: block;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #sr-stage .sr-disc { transition: opacity 0.2s ease; }
+  #sr-stage .sr-vinyl { animation: none; }
+  #sr-dock .sr-line,
+  #sr-dock .sr-controls button,
+  #sr-dock.is-open .sr-controls button { transition-duration: 0.01s; transition-delay: 0s; animation: none; }
+}

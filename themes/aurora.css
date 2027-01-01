@@ -1,0 +1,143 @@
+/*
+ * Aurora: frosted glass panels over a slow-moving green aurora on black.
+ * Spotify green is the main accent, light green the second colour.
+ * --sr-song is the current song's colour (set by stage.js) and tints the
+ * background. The disc stage, the bottom dock and the song colour live in
+ * stage.js and themes/stage.css.
+ */
+@property --sr-song {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #1ed760;
+}
+
+html[data-sr-theme="aurora"] {
+  transition: --sr-song 1.2s ease;
+  --sr-green: #1ed760;
+  --sr-green-deep: #0f7a37;
+  --sr-green-light: #b4f8c8;
+
+  --sr-page: #000000;
+  --sr-bg: rgba(10, 16, 12, 0.6);
+  --sr-panel: rgba(8, 14, 10, 0.55);
+  --sr-surface: rgba(180, 248, 200, 0.06);
+  --sr-surface-2: rgba(180, 248, 200, 0.11);
+  --sr-card: rgba(180, 248, 200, 0.04);
+  --sr-tint: rgba(30, 215, 96, 0.12);
+  --sr-tint-2: rgba(30, 215, 96, 0.2);
+  --sr-text: #effff4;
+  --sr-muted: #94ab9c;
+  --sr-time: var(--sr-green-light);
+  --sr-line: rgba(180, 248, 200, 0.18);
+  --sr-accent: var(--sr-green);
+  --sr-accent-hi: #3be477;
+  --sr-accent-ink: #000000;
+  --sr-bar: rgba(0, 0, 0, 0.7);
+  --sr-bar-border: 1px solid rgba(180, 248, 200, 0.1);
+  --sr-panel-border: 1px solid rgba(180, 248, 200, 0.1);
+  --sr-panel-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+  --sr-blur: blur(28px) saturate(140%);
+  --sr-radius: 22px;
+  --sr-control-radius: 12px;
+  --sr-art-radius: 16px;
+  --sr-play-radius: 50%;
+  --sr-play-glow: 0 0 24px rgba(30, 215, 96, 0.5);
+  --sr-font: "Sora", "Avenir Next", "Segoe UI Variable", system-ui, sans-serif;
+  --sr-display: "Sora", "Avenir Next", system-ui, sans-serif;
+  --sr-mono: "SF Mono", Menlo, Consolas, monospace;
+}
+
+html[data-sr-theme="aurora"] body::before {
+  content: "";
+  position: fixed;
+  inset: -20%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(45% 55% at 20% 25%, color-mix(in srgb, var(--sr-song) 45%, transparent), transparent 70%),
+    radial-gradient(35% 45% at 80% 20%, color-mix(in srgb, var(--sr-song) 22%, transparent), transparent 70%),
+    radial-gradient(45% 50% at 60% 85%, color-mix(in srgb, var(--sr-song) 35%, #000 20%), transparent 70%),
+    #000000;
+  animation: sr-aurora-drift 38s ease-in-out infinite alternate;
+}
+
+@keyframes sr-aurora-drift {
+  from { transform: translate3d(0, 0, 0) rotate(0deg); }
+  to { transform: translate3d(4%, -3%, 0) rotate(8deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-sr-theme="aurora"] body::before { animation: none; }
+}
+
+html[data-sr-theme="aurora"] [data-encore-id="card"] [data-testid="card-image"] {
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+}
+
+/* Your Library is replaced by the arc (arc.js). It stays rendered because
+   the arc reads its rows: transparent, behind everything and ignoring the
+   pointer, but on screen, since Spotify only builds the rows (and loads their
+   covers) for parts of the list that are in view. The right sidebar too. */
+html[data-sr-theme="aurora"] [data-testid="left-sidebar"],
+html[data-sr-theme="aurora"] #Desktop_LeftSidebar_Id,
+html[data-sr-theme="aurora"] .Root__nav-bar,
+html[data-sr-theme="aurora"] .Root__right-sidebar {
+  position: fixed !important;
+  left: 0 !important;
+  top: 0 !important;
+  z-index: -1 !important;
+  width: 340px !important;
+  height: 100vh !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+html[data-sr-theme="aurora"] .LayoutResizer__resize-bar {
+  display: none !important;
+}
+
+/* The Now Playing panel (right sidebar) is kept off screen the same way:
+   stage.js reads the next song from its "Next in queue" card. */
+
+/* Spotify's top bar (logo, home, search, account) is replaced by the
+   floating tabs from stage.js and the profile button on the arc (arc.js).
+   The global bar stays laid out, invisible, so its account button still
+   opens Spotify's account menu in the top-right corner. */
+html[data-sr-theme="aurora"] #global-nav-bar,
+html[data-sr-theme="aurora"] .Root__globalNav {
+  position: fixed !important;
+  inset: 0 0 auto 0 !important;
+  z-index: -1 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+html[data-sr-theme="aurora"] [data-testid="top-bar"],
+html[data-sr-theme="aurora"] .main-topBar-container,
+html[data-sr-theme="aurora"] [data-testid="topbar-content-wrapper"] {
+  display: none !important;
+}
+
+/* Room for the floating tabs on top and the library arc on the right. */
+html[data-sr-theme="aurora"] .Root__main-view {
+  margin-top: 60px !important;
+  margin-right: 84px !important;
+}
+
+html[data-sr-theme="aurora"] .Root__top-container {
+  --left-sidebar-width: 0 !important;
+}
+
+/* Spotify's bottom bar is replaced by the dock and the progress ring
+   (stage.js), which press its buttons and read and drive its progress bar.
+   It stays laid out, transparent and behind everything, so it keeps working. */
+html[data-sr-theme="aurora"] [data-testid="now-playing-bar"],
+html[data-sr-theme="aurora"] .Root__now-playing-bar {
+  position: fixed !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  z-index: -1 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}

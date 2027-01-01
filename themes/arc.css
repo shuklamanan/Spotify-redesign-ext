@@ -1,0 +1,179 @@
+/* Library arc on the right (Aurora theme). Built by arc.js. */
+#sr-arc {
+  display: none;
+}
+
+html[data-sr-theme="aurora"] #sr-arc:not([hidden]) {
+  display: block;
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 0; /* children are placed from the viewport's left edge */
+  z-index: 25;
+  font-family: var(--sr-font);
+}
+
+/* The circle; only its left edge is on screen. */
+#sr-arc .sr-arc-band {
+  position: fixed;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  box-shadow:
+    0 0 0 1.5px color-mix(in srgb, var(--sr-song, #1ed760) 55%, transparent),
+    0 0 32px color-mix(in srgb, var(--sr-song, #1ed760) 25%, transparent);
+  transition: box-shadow 1.2s ease;
+}
+
+#sr-arc .sr-arc-item {
+  all: unset;
+  box-sizing: border-box;
+  position: fixed;
+  left: 0;
+  top: 0;
+  cursor: pointer;
+}
+
+#sr-arc .sr-arc-item {
+  width: 36px;
+  height: 36px;
+  transition: transform 0.45s cubic-bezier(0.22, 0.8, 0.24, 1), opacity 0.3s ease, clip-path 0.3s ease;
+}
+
+#sr-arc .sr-arc-item.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+#sr-arc .sr-arc-thumb {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 8px;
+  background-color: #14201a;
+  background-size: cover;
+  background-position: center;
+  color: var(--sr-green-light);
+  font-weight: 700;
+  font-size: 14px;
+  box-shadow: 0 0 0 1px rgba(180, 248, 200, 0.18), 0 5px 12px rgba(0, 0, 0, 0.5);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+/* Artists are round, playlists are rounded squares, as in Spotify. */
+#sr-arc .sr-arc-item[data-kind="artist"] .sr-arc-thumb {
+  border-radius: 50%;
+}
+
+#sr-arc .sr-arc-item:hover .sr-arc-thumb,
+#sr-arc .sr-arc-item:focus-visible .sr-arc-thumb {
+  transform: scale(1.15);
+  box-shadow: 0 0 0 2px var(--sr-green-light), 0 0 16px color-mix(in srgb, var(--sr-song, #1ed760) 60%, transparent);
+}
+
+#sr-arc .sr-arc-item.is-active .sr-arc-thumb {
+  box-shadow: 0 0 0 2.5px var(--sr-green), 0 0 14px rgba(30, 215, 96, 0.55);
+}
+
+/* Name pill, shown to the left on hover or keyboard focus. */
+#sr-arc .sr-arc-name {
+  position: absolute;
+  right: 46px;
+  top: 50%;
+  max-width: 220px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(6, 10, 8, 0.9);
+  border: 1px solid rgba(180, 248, 200, 0.2);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transform: translate(6px, -50%);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  pointer-events: none;
+}
+
+#sr-arc .sr-arc-item:hover .sr-arc-name,
+#sr-arc .sr-arc-item:focus-visible .sr-arc-name {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+
+#sr-arc .sr-arc-item:focus-visible {
+  outline: none;
+}
+
+/* Profile button at the top of the strip: opens Spotify's account menu. */
+#sr-arc .sr-arc-profile {
+  all: unset;
+  box-sizing: border-box;
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+#sr-arc .sr-arc-profile[hidden] {
+  display: none;
+}
+
+#sr-arc .sr-arc-profile span {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background-color: #14201a;
+  background-size: cover;
+  background-position: center;
+  color: var(--sr-green-light);
+  font-weight: 700;
+  font-size: 15px;
+  box-shadow: 0 0 0 2px var(--sr-green), 0 0 14px rgba(30, 215, 96, 0.45);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+#sr-arc .sr-arc-profile:hover span,
+#sr-arc .sr-arc-profile:focus-visible span {
+  transform: scale(1.1);
+  box-shadow: 0 0 0 2px var(--sr-green-light), 0 0 18px rgba(30, 215, 96, 0.6);
+}
+
+#sr-arc .sr-arc-profile:focus-visible {
+  outline: none;
+}
+
+/* Half-visible items past the ends show there is more to scroll to. */
+#sr-arc .sr-arc-item.is-peek-top,
+#sr-arc .sr-arc-item.is-peek-bottom {
+  opacity: 0.5;
+}
+
+#sr-arc .sr-arc-item.is-peek-top { clip-path: inset(50% -20px -20px -20px); }
+#sr-arc .sr-arc-item.is-peek-bottom { clip-path: inset(-20px -20px 50% -20px); }
+
+#sr-arc .sr-arc-item.is-peek-top:hover,
+#sr-arc .sr-arc-item.is-peek-bottom:hover {
+  opacity: 0.85;
+}
+
+#sr-arc .sr-arc-item.is-peek-top .sr-arc-name,
+#sr-arc .sr-arc-item.is-peek-bottom .sr-arc-name {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #sr-arc .sr-arc-item,
+  #sr-arc .sr-arc-thumb,
+  #sr-arc .sr-arc-name {
+    transition-duration: 0.01s;
+  }
+}
