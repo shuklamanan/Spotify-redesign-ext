@@ -66,13 +66,15 @@ html[data-sr-page] #sr-topbar {
 /* ---- The page ---- */
 html[data-sr-theme="aurora"] #sr-page:not([hidden]) {
   display: block;
+  /* Full width, so nothing of the old page shows around the arc, which sits
+     on top on the right. */
   position: fixed;
-  inset: 0 84px 0 0;
+  inset: 0;
   z-index: 10;
   overflow-x: hidden;
   overflow-y: auto;
   scrollbar-width: none;
-  padding: 72px 32px 80px;
+  padding: 72px 116px 80px 32px;
   background:
     radial-gradient(70% 45% at 50% 0%, color-mix(in srgb, var(--item, #1ed760) 38%, transparent), transparent 70%),
     #050806;
@@ -93,6 +95,93 @@ html[data-sr-theme="aurora"] #sr-page:not([hidden]) {
   animation: sr-page-rise 0.6s cubic-bezier(0.22, 0.8, 0.24, 1) both;
 }
 
+/* Artist: the full banner image across the top, fading into the page, with
+   the name on it. */
+#sr-page .sr-hero--banner {
+  position: relative;
+  min-height: min(56vh, 460px);
+  margin: -72px -116px 36px -32px;
+  padding: 0 116px 28px 32px;
+  align-content: end;
+  background-color: #0b0f0c;
+  background-size: cover;
+  background-position: center 25%;
+}
+
+#sr-page .sr-hero--banner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(5, 8, 6, 0.1) 0%, rgba(5, 8, 6, 0.25) 45%, #050806 100%),
+    radial-gradient(60% 80% at 50% 100%, color-mix(in srgb, var(--item, #1ed760) 30%, transparent), transparent 70%);
+  pointer-events: none;
+}
+
+#sr-page .sr-hero-caption {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+}
+
+/* Global rank as Spotify's About box shows it, as a round badge, with the
+   monthly listeners under it: top-right of the banner, below the floating
+   tabs and left of the arc, so clear of the profile button. */
+#sr-page .sr-stats {
+  position: absolute;
+  z-index: 1;
+  top: 72px;
+  right: 140px;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+
+#sr-page .sr-rank-badge {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--item, #1ed760) 80%, #0b1a3a);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), 0 0 28px color-mix(in srgb, var(--item, #1ed760) 45%, transparent);
+  text-align: center;
+}
+
+#sr-page .sr-rank {
+  font-family: var(--sr-display);
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1;
+  color: #fff;
+}
+
+#sr-page .sr-rank-label {
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+}
+
+#sr-page .sr-listeners {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.85);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+#sr-page .sr-hero--banner .sr-name {
+  font-size: clamp(40px, 7vw, 96px);
+  text-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+}
+
 #sr-page .sr-face {
   width: 180px;
   height: 180px;
@@ -105,10 +194,6 @@ html[data-sr-theme="aurora"] #sr-page:not([hidden]) {
     0 20px 48px rgba(0, 0, 0, 0.55),
     0 0 0 2px color-mix(in srgb, var(--item, #1ed760) 60%, transparent),
     0 0 48px color-mix(in srgb, var(--item, #1ed760) 35%, transparent);
-}
-
-#sr-page .sr-face.is-round {
-  border-radius: 50%;
 }
 
 #sr-page .sr-kind {
@@ -143,12 +228,12 @@ html[data-sr-theme="aurora"] #sr-page:not([hidden]) {
   text-align: center;
 }
 
-/* Songs and albums share one grid (same width, same four columns). */
+/* Songs and albums share one grid (same width, same five columns). */
 #sr-page .sr-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 30px 28px;
-  max-width: 880px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 30px 26px;
+  max-width: 1080px;
   margin: 0 auto 44px;
 }
 
@@ -200,6 +285,30 @@ html[data-sr-theme="aurora"] #sr-page:not([hidden]) {
 
 #sr-page .sr-song.is-playing .sr-disc {
   box-shadow: 0 0 0 2.5px var(--sr-green), 0 0 24px rgba(30, 215, 96, 0.55), 0 12px 26px rgba(0, 0, 0, 0.55);
+}
+
+/* The song that is playing: its cover spins (paused with the music) and
+   dancing bars (a canvas from page.js) surround the record. */
+#sr-page .sr-song.is-playing .sr-disc-label {
+  animation: sr-page-spin 5s linear infinite;
+}
+
+#sr-page.is-paused .sr-song.is-playing .sr-disc-label {
+  animation-play-state: paused;
+}
+
+#sr-page .sr-song-bars {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 140%;
+  height: 140%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+@keyframes sr-page-spin {
+  to { transform: rotate(360deg); }
 }
 
 #sr-page .sr-song.is-playing b {
@@ -334,6 +443,14 @@ html[data-sr-theme="aurora"] #sr-page:not([hidden]) {
   box-shadow: 0 0 0 2px var(--sr-green-light), 0 14px 28px rgba(0, 0, 0, 0.55);
 }
 
+/* More songs or albums arriving on the same page: no entrance animation. */
+#sr-page.is-refresh .sr-hero,
+#sr-page.is-refresh .sr-song,
+#sr-page.is-refresh .sr-sleeve,
+#sr-page.is-refresh .sr-clear {
+  animation: none;
+}
+
 @keyframes sr-page-rise {
   from { opacity: 0; transform: translateY(-12px); }
 }
@@ -346,7 +463,13 @@ html[data-sr-theme="aurora"] #sr-page:not([hidden]) {
   from { left: 4%; }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 1000px) {
+  #sr-page .sr-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
   #sr-page .sr-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -356,7 +479,8 @@ html[data-sr-theme="aurora"] #sr-page:not([hidden]) {
   #sr-page .sr-hero,
   #sr-page .sr-song,
   #sr-page .sr-sleeve,
-  #sr-page .sr-clear {
+  #sr-page .sr-clear,
+  #sr-page .sr-song.is-playing .sr-disc-label {
     animation: none;
   }
 }

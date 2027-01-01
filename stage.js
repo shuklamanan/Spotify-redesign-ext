@@ -31,6 +31,8 @@
   const TOPBAR_ID = 'sr-topbar';
   const LYRIC_SELECTOR = '[data-testid="fullscreen-lyric"]';
   const LYRICS_PAGE_RETRY_MS = 4000; // leave Spotify time to update its button
+  const HIDE_DELAY_MS = 700; // off its pages this long before the view hides
+  const GOING_HOME_MS = 3000; // how long the back button keeps this view up while Spotify switches
   const INTENT_MS = 6000; // how long a pressed previous/next decides the slide direction
   const LYRICS_POLL_MS = 250;
   const LYRICS_FOLLOW_PAUSE_MS = 4000;
@@ -137,9 +139,13 @@
   }
 
   // The view covers Spotify's Home and lyrics pages; every other page
-  // (playlists, artists, …) shows through as normal.
+  // (playlists, artists, …) shows through as normal. Right after the page
+  // view's back button it also shows at once, before Spotify has finished
+  // switching pages, so the old page never flashes in between.
+  let goingHomeUntil = 0;
   function onHome() {
-    return document.documentElement.dataset.srTheme === 'aurora' && (isHomePage() || isLyricsPageOpen());
+    if (document.documentElement.dataset.srTheme !== 'aurora') return false;
+    return isHomePage() || isLyricsPageOpen() || Date.now() < goingHomeUntil;
   }
 
   function navigate(path) {
@@ -645,9 +651,26 @@
     log(...args);
   }
 
+  // While Spotify switches pages (Home to lyrics, say) there is a moment
+  // when the page is neither; hiding then would flash the old page. So the
+  // view only hides once it has been off its pages for a while, or at once
+  // when the artist/album/playlist view has taken over (it covers the
+  // screen). It shows straight away.
+  let offHomeSince = 0;
   function place() {
     if (onHome() && !current) warnOnce('song', 'no song detected yet; start playing something');
-    stage.hidden = !(onHome() && current);
+    const wanted = onHome() && Boolean(current);
+    if (wanted) {
+      offHomeSince = 0;
+      stage.hidden = false;
+    } else if (!stage.hidden) {
+      offHomeSince = offHomeSince || Date.now();
+      const pageViewUp = document.documentElement.hasAttribute('data-sr-page');
+      if (pageViewUp || document.documentElement.dataset.srTheme !== 'aurora' || Date.now() - offHomeSince > HIDE_DELAY_MS) {
+        stage.hidden = true;
+        offHomeSince = 0;
+      }
+    }
     applyMode();
   }
 
@@ -1038,6 +1061,12 @@
 
   function start() {
     if (!document.body) return setTimeout(start, 100);
+    window.addEventListener('sr:records', () => {
+      goingHomeUntil = Date.now() + GOING_HOME_MS;
+      place();
+    });
+    window.addEventListener('sr:open', () => (goingHomeUntil = 0));
+    window.addEventListener('popstate', () => setTimeout(place, 0));
     buildStage();
     bindProgressRing();
     buildDock();

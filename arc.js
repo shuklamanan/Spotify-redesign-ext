@@ -26,6 +26,7 @@
   const SWEEP_EVERY_MS = 120000;
   const FIRST_SWEEPS_MS = [1500, 4000, 9000];
   const WHEEL_STEP = 60;
+  const NAV_CHECK_MS = 900; // how long Spotify gets to draw a page before trying again
 
   const items = new Map(); // uri -> { uri, kind, title, image, path }
   let offset = 0;
@@ -122,15 +123,29 @@
 
   // ---- Navigation ----
 
+  function pageTitle() {
+    const title = document.querySelector('.Root__main-view [data-testid="entityTitle"], .Root__main-view h1, main h1');
+    return title ? title.textContent.trim() : '';
+  }
+
+  // Open through the History API, as Spotify's own links do. If Spotify has
+  // not drawn a different page shortly after, click a link to it or its
+  // library row instead.
   function open(item) {
     if (location.pathname === item.path) return;
-    const link = document.querySelector(`a[href="${item.path}"]`);
-    if (link) return link.click();
-    const row = document.querySelector(`[aria-labelledby*="listrow-title-${item.uri}"]`);
-    if (row) return row.click();
-    // Spotify routes with the History API; this is what its own links do.
+    // Tell the page view what is opening, so its name and picture show at once.
+    window.dispatchEvent(new CustomEvent('sr:open', { detail: { path: item.path, title: item.title, image: item.image, kind: item.kind } }));
+    const before = pageTitle();
     history.pushState({}, '', item.path);
     window.dispatchEvent(new PopStateEvent('popstate', { state: {} }));
+    setTimeout(() => {
+      if (location.pathname !== item.path || pageTitle() !== before) return;
+      log('opening', item.title, 'again through its link');
+      const link = document.querySelector(`a[href="${item.path}"]`);
+      const row = document.querySelector(`[aria-labelledby*="listrow-title-${item.uri}"]`);
+      if (link) link.click();
+      else if (row) row.click();
+    }, NAV_CHECK_MS);
   }
 
   // ---- Profile ----

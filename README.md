@@ -52,9 +52,13 @@ overrides, so playback, search, library, queue and the rest work as before.
   items are read from Spotify's Your Library list, which stays rendered off
   screen, and saved in `chrome.storage.local`.
 - `page.js` (Aurora only) covers Spotify's artist, album and playlist pages:
-  picture and name at the top centre, the songs as still records four to a
-  row (click one to play it), then albums / "More by" / "More like this" as
-  sleeves with a clear record peeking out (click to open). The floating tabs
+  an artist's full banner (with global rank and monthly listeners), or the
+  cover and total length of an album or playlist; the songs as still records
+  five to a row (click one to play it); then the artist's whole discography /
+  "More by" / "More like this" as sleeves with a clear record peeking out
+  (click to open). It loads everything by pressing "See more" and scrolling
+  the hidden Spotify page, and for artists by visiting the discography page
+  behind the view. The floating tabs
   become Songs and Albums (etc.) and scroll to them; the back button returns
   to the records. Everything is read from the Spotify page underneath.
 - `background.js` sets the per-tab **ON** badge and remembers the last
