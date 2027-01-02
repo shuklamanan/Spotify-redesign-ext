@@ -98,6 +98,12 @@
     setInterval(checkUrl, 750);
   }
 
+  // The popup checks that this script is still connected before changing
+  // the theme (after the extension is reloaded, open tabs are cut off).
+  chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+    if (msg && msg.type === 'sr:ping') sendResponse({ ok: true });
+  });
+
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area !== 'sync' || !changes.theme) return;
     theme = changes.theme.newValue;

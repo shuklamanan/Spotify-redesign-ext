@@ -71,6 +71,7 @@
   let current = null;
   let history = [];
   let upNext = null; // { forKey, track }
+
   let polls = 0;
   let switchTimer = 0;
   const ring = {
@@ -459,11 +460,15 @@
       });
   }
 
+  // A track row's cover. The playing row also holds Spotify's animated
+  // equaliser (an image, in the number column before the cover): skip it.
+  const coverIn = (el) => [...el.querySelectorAll('img')].find((img) => !/equali[sz]er|\.gif(\?|$)/i.test(img.src)) || null;
+
   function parseRow(row) {
     const title = text(row.querySelector('[data-testid="internal-track-link"], a[href*="/track/"]'));
     if (!title) return null;
     const artist = [...row.querySelectorAll('a[href*="/artist/"]')].map(text).join(', ');
-    const img = row.querySelector('img');
+    const img = coverIn(row);
     return { title, artist, image: img ? hiRes(img.src) : null };
   }
 
@@ -506,7 +511,8 @@
     const fromCard = nextFromQueueCard();
     // The "Next in queue" card lives in the Now Playing panel (kept off
     // screen by aurora.css); open the panel once if it is closed.
-    if (!fromCard && !queuePanelOpened && !document.querySelector('[data-testid="NPV_Panel_OpenDiv"]')) {
+    const aurora = document.documentElement.dataset.srTheme === 'aurora';
+    if (aurora && !fromCard && !queuePanelOpened && !document.querySelector('[data-testid="NPV_Panel_OpenDiv"]')) {
       const npv = document.querySelector('[data-testid="control-button-npv"]');
       if (npv && npv.getAttribute('aria-pressed') !== 'true') {
         queuePanelOpened = true;
@@ -520,6 +526,60 @@
       requestColor(track);
       render();
     }
+  }
+
+  // ---- Liking ----
+  //
+  // Each record has a heart (like.js does the liking and the snackbars). A
+  // song's Spotify button: the current song's in the (hidden) bottom bar or
+  // Now Playing panel, another song's in its row of any track list Spotify
+  // has drawn (a playlist, the queue).
+
+  function rowFor(track) {
+    return [...document.querySelectorAll('[data-testid="tracklist-row"]')].find((row) => {
+      const found = parseRow(row);
+      return found && keyOf(found) === keyOf(track);
+    });
+  }
+
+  function likeButtonFor(track) {
+    if (current && keyOf(track) === keyOf(current)) {
+      const places = [
+        '[data-testid="now-playing-widget"]',
+        '[data-testid="now-playing-bar"]',
+        'footer',
+        '[data-testid="NPV_Panel_OpenDiv"]'
+      ];
+      for (const selector of places) {
+        const button = srLike.likeButtonIn(document.querySelector(selector));
+        if (button) return button;
+      }
+    }
+    return srLike.likeButtonIn(rowFor(track));
+  }
+
+  function setHeart(disc) {
+    const heart = disc && disc.querySelector('.sr-heart');
+    if (!heart) return;
+    const track = disc.track;
+    const liked = srLike.isLiked(track);
+    heart.hidden = !track;
+    heart.toggleAttribute('data-liked', liked);
+    heart.setAttribute('aria-pressed', String(liked));
+    heart.setAttribute('aria-label', track ? `${liked ? 'Remove from' : 'Add to'} Liked Songs: ${track.title}` : 'Like');
+  }
+
+  // What Spotify shows now, for the songs on the records.
+  function readLikes() {
+    for (const disc of Object.values(slots)) {
+      if (disc.track) srLike.read(disc.track, likeButtonFor(disc.track));
+    }
+  }
+
+  function toggleLike(disc) {
+    const track = disc.track;
+    const isCurrent = Boolean(current && track && keyOf(track) === keyOf(current));
+    if (srLike.toggle(track, () => likeButtonFor(track), { shortcut: isCurrent })) srLike.pop(disc.querySelector('.sr-heart'));
   }
 
   // ---- Controls ----
@@ -555,7 +615,10 @@
     disc.type = 'button';
     disc.className = 'sr-disc';
     disc.dataset.pos = pos;
-    disc.innerHTML = '<span class="sr-vinyl"><span class="sr-label"></span></span>';
+    // The heart sits on the record's edge but outside the vinyl, so it does
+    // not turn with it.
+    disc.innerHTML = `<span class="sr-vinyl"><span class="sr-label"></span></span>
+      <span class="sr-heart" role="button" tabindex="0" aria-pressed="false" aria-label="Like">${srLike.HEART_SVG}</span>`;
     return disc;
   }
 
@@ -566,6 +629,8 @@
     disc.style.setProperty('--disc-color', (track && track.color) || DEFAULT_COLOR);
     const name = track ? `${track.title}${track.artist ? ` by ${track.artist}` : ''}` : 'unknown song';
     disc.setAttribute('aria-label', `${role}: ${name}`);
+    disc.track = track;
+    setHeart(disc);
   }
 
   function buildStage() {
@@ -597,12 +662,25 @@
       const line = event.target.closest('.sr-lyric');
       const source = line && lyricNodes[Number(line.dataset.index)];
       if (source) return (source.firstElementChild || source).click(); // Spotify seeks to the line
+      const heart = event.target.closest('.sr-heart');
+      if (heart) {
+        event.stopPropagation();
+        return toggleLike(heart.closest('.sr-disc'));
+      }
       const disc = event.target.closest('.sr-disc');
       if (!disc) return;
       const actions = { left: 'previous', center: 'playpause', right: 'next' };
       runAction(actions[disc.dataset.pos]);
     });
+    stage.addEventListener('keydown', (event) => {
+      const heart = event.target.closest('.sr-heart');
+      if (!heart || (event.key !== 'Enter' && event.key !== ' ')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      toggleLike(heart.closest('.sr-disc'));
+    });
     document.body.appendChild(stage);
+    srLike.onChange(() => Object.values(slots).forEach(setHeart));
   }
 
   function setCaption(selector, track) {
@@ -718,12 +796,16 @@
     topbar = document.createElement('header');
     topbar.id = TOPBAR_ID;
     topbar.innerHTML = `
+      <button type="button" class="sr-back" aria-label="Back" title="Back">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg>
+      </button>
       <div class="sr-tabs" role="tablist" aria-label="View">
         <span class="sr-tab-indicator" aria-hidden="true"></span>
         <button type="button" role="tab" data-mode="disc">Disc</button>
         <button type="button" role="tab" data-mode="lyrics">Lyrics</button>
       </div>`;
     topbar.addEventListener('click', (event) => {
+      if (event.target.closest('.sr-back')) return window.dispatchEvent(new Event('sr:back')); // page.js keeps the trail
       const tab = event.target.closest('[data-mode]');
       if (tab) openMode(tab.dataset.mode);
     });
@@ -996,6 +1078,7 @@
       updateTimeLabel();
     });
     stage.addEventListener('pointerdown', (event) => {
+      if (event.target.closest('.sr-heart')) return;
       const target = ringTarget(event);
       if (!target.zone || (target.zone === 'progress' && !ring.duration)) return;
       event.preventDefault();
@@ -1080,6 +1163,7 @@
       render();
     }
     if (++polls % SCRAPE_EVERY === 0) scrapeUpNext();
+    readLikes();
     const playing = isPlaying();
     setRingPlaying(playing);
     if (!ring.dragZone && Date.now() - ring.volumeSetAt > VOLUME_HOLD_MS) ring.volume = readVolume();
@@ -1090,11 +1174,35 @@
     // On the records view, keep trying to open Spotify's lyrics behind it:
     // its lyrics button can take a while to appear (and stays disabled for
     // songs without lyrics).
-    if (current && onHome() && Date.now() - lyricsPageTriedAt > LYRICS_PAGE_RETRY_MS) {
+    const searching = document.documentElement.hasAttribute('data-sr-search'); // Spotify is on its search page
+    if (current && onHome() && !searching && Date.now() - lyricsPageTriedAt > LYRICS_PAGE_RETRY_MS) {
       lyricsPageTriedAt = Date.now();
       tryOpenLyrics();
     }
+    followTheme();
     place();
+  }
+
+  // Leaving Aurora: close the lyrics page it kept open behind the view, so
+  // the other themes (and Off) show Spotify's normal page. Coming back:
+  // start on the records again, lyrics and all.
+  let lastTheme = null; // null until content.js has applied the saved theme
+  function followTheme() {
+    const theme = document.documentElement.dataset.srTheme || '';
+    if (lastTheme === null) {
+      if (theme) lastTheme = theme; // the first theme on load is not a change
+      return;
+    }
+    if (theme === lastTheme) return;
+    const wasAurora = lastTheme === 'aurora';
+    lastTheme = theme;
+    if (wasAurora && theme !== 'aurora') {
+      const button = lyricsButton();
+      if (button && isLyricsPageOpen() && button.getAttribute('aria-pressed') === 'true') button.click();
+      document.documentElement.removeAttribute('data-sr-search');
+    } else if (theme === 'aurora') {
+      window.dispatchEvent(new Event('sr:records'));
+    }
   }
 
   function start() {

@@ -9,8 +9,9 @@
 // peeking out from behind: an artist's whole discography, an album's
 // "More by", a playlist's "More like this".
 //
-// The floating tabs become that page's two sections and scroll to them; a
-// back button returns to the records. Everything is read from the Spotify
+// The floating tabs become that page's two sections and scroll to them; the
+// back button beside them steps back through where the listener has been
+// (pages and the records alike). Everything is read from the Spotify
 // page underneath, and clicks go to it: a song plays its row, a sleeve opens
 // its page.
 //
@@ -32,6 +33,8 @@
   const SWEEP_START_MS = 700; // let Spotify draw a page before scrolling it
   const SWEEP_STEP_MS = 300;
   const SWEEP_MAX_STEPS = 150;
+  const GAP_PASSES = 4; // extra trips to rows still missing after a sweep
+  const GAP_WAIT_MS = 700; // Spotify fills in a row's song this long after drawing it
   const STALE_TITLE_MS = 2000; // right after a page change the old title may still be showing
   const SHELL_WAIT_MS = 5000;
   const DISCOGRAPHY_RETRY_MS = 2500;
@@ -39,6 +42,7 @@
   const ROW_HEIGHT = 56; // Spotify's track row, for scrolling to a row that is not drawn
   const LEAVING_MS = 3000;
   const STRANDED_MS = 1500;
+  const TRAIL_MAX = 50; // places remembered for the back button
   const BACKDROP_ID = 'sr-backdrop';
   const TRANSITION_MS = 1500; // the backdrop stays up this long after any page change
   const PLAY_HOLD_MS = 5000; // after a song is clicked, the page loading waits this long
@@ -304,6 +308,35 @@
     return list ? [...list.querySelectorAll('[data-testid="tracklist-row"]')] : [];
   }
 
+  // Row numbers (aria-rowindex) of the songs in the list that have not been
+  // collected yet. Spotify gives the list's full size (aria-rowcount, with
+  // the header row) before it has drawn every row; the songs start at row 2.
+  function missingRows() {
+    const list = mainSongList();
+    const grid = list && (list.matches('[aria-rowcount]') ? list : list.querySelector('[aria-rowcount]') || list.closest('[aria-rowcount]'));
+    const count = grid ? Number(grid.getAttribute('aria-rowcount')) : NaN;
+    if (!Number.isFinite(count)) return [];
+    const missing = [];
+    for (let index = 2; index <= count; index++) if (!acc.songs.has(index)) missing.push(index);
+    return missing;
+  }
+
+  // Scroll Spotify's list so that row `index` is drawn, measuring from a row
+  // that is drawn now.
+  function scrollNearRow(scroller, index) {
+    const drawn = mainRows().filter((row) => Number.isFinite(rowIndex(row)));
+    if (!drawn.length) return false;
+    const anchor = drawn[0];
+    const height = anchor.getBoundingClientRect().height || ROW_HEIGHT;
+    const top = anchor.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+    scroller.scrollTop = Math.max(0, top + (index - rowIndex(anchor)) * height - scroller.clientHeight / 3);
+    return true;
+  }
+
+  // A track row's cover. The playing row also holds Spotify's animated
+  // equaliser (an image, in the number column before the cover): skip it.
+  const coverIn = (el) => [...el.querySelectorAll('img')].find((img) => !/equali[sz]er|\.gif(\?|$)/i.test(img.src)) || null;
+
   function collectSongs() {
     const fallbackImage = acc.kind === 'album' ? acc.header.image : null;
     const fallbackArtist = acc.kind === 'artist' ? acc.header.title : acc.kind === 'album' ? acc.header.creator : '';
@@ -312,8 +345,13 @@
       if (!title) continue;
       const index = rowIndex(row);
       const key = Number.isFinite(index) ? index : `t:${title}`;
-      if (acc.songs.has(key)) continue;
-      const img = row.querySelector('img');
+      const img = coverIn(row);
+      const known = acc.songs.get(key);
+      if (known) {
+        // Read earlier without its cover (still loading): take it now.
+        if (img && !known.image) known.image = sharper(img.src);
+        continue;
+      }
       acc.songs.set(key, {
         title,
         artist: [...row.querySelectorAll('a[href*="/artist/"]')].map(text).join(', ') || fallbackArtist || '',
@@ -414,7 +452,10 @@
   // Scroll the hidden page from top to bottom once, collecting as it goes.
   // It pauses while the listener has just clicked a song (holdUntil), and
   // stops if the loading is called off (token).
-  function sweep(collect, done) {
+  // Scroll the hidden page from top to bottom, collecting as it goes. With
+  // `missing` (row numbers still to collect), rows that Spotify had not
+  // filled in yet when the sweep passed are visited again afterwards.
+  function sweep(collect, done, missing) {
     const mine = acc;
     const token = mine.token;
     const scroller = mainScroller();
@@ -423,16 +464,34 @@
       return done();
     }
     let steps = 0;
+    const tries = new Map(); // row number -> visits while filling gaps
+    const finish = () => {
+      scroller.scrollTop = 0;
+      done();
+    };
+    // Go to the first row still missing, wait for Spotify to fill it in,
+    // collect, and repeat. A row that stays empty is given up after a few
+    // visits.
+    const fillGaps = () => {
+      if (acc !== mine || mine.token !== token) return;
+      if (Date.now() < mine.holdUntil) return setTimeout(fillGaps, SWEEP_STEP_MS);
+      collect();
+      const left = missing();
+      const next = left.find((index) => (tries.get(index) || 0) < GAP_PASSES);
+      if (next == null || !scrollNearRow(scroller, next)) {
+        if (left.length) log(`${left.length} songs could not be read from Spotify's list`);
+        return finish();
+      }
+      tries.set(next, (tries.get(next) || 0) + 1);
+      setTimeout(fillGaps, GAP_WAIT_MS);
+    };
     scroller.scrollTop = 0;
     const step = () => {
       if (acc !== mine || mine.token !== token) return; // left the page, or called off
       if (Date.now() < mine.holdUntil) return setTimeout(step, SWEEP_STEP_MS);
       collect();
       const atBottom = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 8;
-      if (atBottom || ++steps > SWEEP_MAX_STEPS) {
-        scroller.scrollTop = 0;
-        return done();
-      }
+      if (atBottom || ++steps > SWEEP_MAX_STEPS) return missing ? setTimeout(fillGaps, GAP_WAIT_MS) : finish();
       scroller.scrollTop += scroller.clientHeight * 0.85;
       setTimeout(step, SWEEP_STEP_MS);
     };
@@ -501,7 +560,8 @@
       () => {
         acc.stage = 'done';
         log(`page loaded: ${acc.songs.size} songs, ${acc.sleeves.size} more`);
-      }
+      },
+      missingRows
     );
   }
 
@@ -541,38 +601,96 @@
     clicked = { title: song.title, until: Date.now() + CLICK_HOLD_MS };
     markPlaying(); // light it up at once; Spotify follows
     holdLoading();
+    reachRow(song, pressRow);
+  }
+
+  // Hand the song's row to onRow. Back from the discography page, wait for
+  // the artist page's rows; a row Spotify has not drawn is scrolled to.
+  function reachRow(song, onRow, onFail = () => log('could not reach the row for', song.title)) {
     const row = findRow(song);
-    if (row) return pressRow(row);
-    // Back from the discography page: wait for the artist page's rows.
+    if (row) return onRow(row);
     if (onDiscography() || !mainRows().length) {
       const waitedFrom = Date.now();
       const wait = () => {
-        if (!onDiscography() && mainRows().length) return playFrom(song);
-        if (Date.now() - waitedFrom > ROWS_WAIT_MS) return log('could not reach the row for', song.title);
+        if (!onDiscography() && mainRows().length) return scrollToRow(song, onRow, onFail);
+        if (Date.now() - waitedFrom > ROWS_WAIT_MS) return onFail();
         setTimeout(wait, 150);
       };
       return setTimeout(wait, 150);
     }
-    playFrom(song);
+    scrollToRow(song, onRow, onFail);
   }
 
-  // Press the song's row, scrolling Spotify's list towards it if it is not drawn.
-  function playFrom(song) {
+  // Scroll Spotify's list towards the song until its row is drawn.
+  function scrollToRow(song, onRow, onFail) {
     const row = findRow(song);
-    if (row) return pressRow(row);
+    if (row) return onRow(row);
     const scroller = mainScroller();
-    if (!scroller || song.rowIndex == null) return log('could not find the row for', song.title);
+    if (!scroller || song.rowIndex == null) return onFail();
     let tries = 0;
     scroller.scrollTop = Math.max(0, (song.rowIndex - 4) * ROW_HEIGHT);
     const retry = () => {
       const found = findRow(song);
-      if (found) return pressRow(found);
+      if (found) return onRow(found);
       const drawn = mainRows().map(rowIndex).filter(Number.isFinite);
-      if (!drawn.length || ++tries > 10) return log('could not reach the row for', song.title);
+      if (!drawn.length || ++tries > 10) return onFail();
       scroller.scrollTop += (song.rowIndex < Math.min(...drawn) ? -1 : 1) * scroller.clientHeight * 0.6;
       setTimeout(retry, 200);
     };
     setTimeout(retry, 200);
+  }
+
+  // ---- Liking (like.js does the liking and the snackbars) ----
+
+  const likeButtonOf = (song) => {
+    const row = findRow(song);
+    return row ? srLike.likeButtonIn(row) : null;
+  };
+
+  // The heart on a record: filled in the song's own colour when liked.
+  function paintHeart(button, song) {
+    const heart = button.querySelector('.sr-heart');
+    const liked = srLike.isLiked(song);
+    heart.toggleAttribute('data-liked', liked);
+    heart.setAttribute('aria-pressed', String(liked));
+    heart.setAttribute('aria-label', `${liked ? 'Remove from' : 'Add to'} Liked Songs: ${song.title}`);
+    if (song.color) heart.style.setProperty('--disc-color', song.color);
+    else if (liked && song.image && !song.colorAsked) {
+      song.colorAsked = true;
+      colorFor(song.image, (color) => {
+        song.color = color;
+        paintHearts();
+      });
+    }
+  }
+
+  function paintHearts() {
+    if (!page) return;
+    for (const button of page.querySelectorAll('.sr-song')) {
+      const song = songs[Number(button.dataset.index)];
+      if (song) paintHeart(button, song);
+    }
+  }
+
+  // What Spotify's rows say, for the songs they show.
+  function readLikes() {
+    if (!songs.length) return;
+    const byTitle = new Map(songs.map((song) => [song.title, song]));
+    for (const row of mainRows()) {
+      const song = byTitle.get(trackTitle(row));
+      if (song) srLike.read(song, srLike.likeButtonIn(row));
+    }
+  }
+
+  function likeSong(index, heart) {
+    const song = songs[index];
+    if (!song) return;
+    const toggle = () => {
+      if (srLike.toggle(song, () => likeButtonOf(song))) srLike.pop(heart);
+    };
+    if (likeButtonOf(song)) return toggle();
+    holdLoading(); // the artist's songs are on the main page, not the discography
+    reachRow(song, toggle, toggle); // not reachable: like.js says so
   }
 
   // Back to the records: Spotify's lyrics page (which the records view
@@ -585,6 +703,49 @@
     page.hidden = true;
     bar.hidden = true;
     document.documentElement.removeAttribute('data-sr-page');
+  }
+
+  // ---- Back ----
+
+  // Where the listener has been, for the back buttons: null is the records
+  // view, otherwise the page that was opened ({ path, title, image, kind }).
+  // Spotify's own history is not used: a Back step into an earlier load of
+  // the tab would make Chrome reload Spotify.
+  const trail = [];
+  let place = null;
+  let goingBack = false;
+
+  const samePlace = (a, b) => (a && b ? a.path === b.path : a === b);
+
+  function enter(next) {
+    if (!goingBack && !samePlace(place, next)) {
+      trail.push(place);
+      if (trail.length > TRAIL_MAX) trail.shift();
+    }
+    place = next;
+    document.documentElement.toggleAttribute('data-sr-can-back', trail.length > 0);
+  }
+
+  function goBack() {
+    if (!trail.length) return;
+    const previous = trail.pop();
+    goingBack = true;
+    try {
+      if (!previous) openRecords();
+      else {
+        window.dispatchEvent(new CustomEvent('sr:open', { detail: previous }));
+        if (location.pathname !== previous.path) navigate(previous.path);
+      }
+    } finally {
+      goingBack = false;
+    }
+    document.documentElement.toggleAttribute('data-sr-can-back', trail.length > 0);
+  }
+
+  // Home: the records, from wherever the listener is.
+  function goHome() {
+    if (document.documentElement.dataset.srView === 'page') openRecords();
+    else window.dispatchEvent(new Event('sr:records'));
   }
 
   // ---- Colour ----
@@ -630,15 +791,22 @@
     page.id = PAGE_ID;
     page.hidden = true;
     page.addEventListener('scroll', trackSection, { passive: true });
+    page.addEventListener('keydown', (event) => {
+      const heart = event.target.closest('.sr-heart');
+      if (!heart || (event.key !== 'Enter' && event.key !== ' ')) return;
+      event.preventDefault();
+      likeSong(Number(heart.closest('.sr-song').dataset.index), heart);
+    });
     page.addEventListener('click', (event) => {
+      const heart = event.target.closest('.sr-heart');
+      if (heart) return likeSong(Number(heart.closest('.sr-song').dataset.index), heart);
       const song = event.target.closest('.sr-song');
       if (song) return playSong(Number(song.dataset.index));
       const sleeve = event.target.closest('.sr-sleeve');
       if (sleeve) {
         const item = sleeves[Number(sleeve.dataset.index)];
-        shell = { path: item.path, title: item.title, image: item.image, kind: item.kind };
+        window.dispatchEvent(new CustomEvent('sr:open', { detail: { path: item.path, title: item.title, image: item.image, kind: item.kind } }));
         navigate(item.path);
-        scheduleTick();
       }
     });
     document.body.appendChild(page);
@@ -647,7 +815,7 @@
     bar.id = BAR_ID;
     bar.hidden = true;
     bar.innerHTML = `
-      <button type="button" class="sr-back" aria-label="Back to now playing" title="Back to now playing">
+      <button type="button" class="sr-back" aria-label="Back" title="Back">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg>
       </button>
       <div class="sr-tabs" role="tablist" aria-label="Sections">
@@ -656,7 +824,7 @@
         <button type="button" role="tab" data-section="more"></button>
       </div>`;
     bar.addEventListener('click', (event) => {
-      if (event.target.closest('.sr-back')) return openRecords();
+      if (event.target.closest('.sr-back')) return goBack();
       const tab = event.target.closest('[data-section]');
       if (tab) jumpTo(tab.dataset.section);
     });
@@ -725,7 +893,9 @@
     const button = el('button', 'sr-song', { type: 'button' });
     button.style.setProperty('--i', String(Math.min(index, 15)));
     const disc = el('span', 'sr-disc');
-    disc.append(el('span', 'sr-disc-label'));
+    // The heart sits on the record's edge, outside the spinning label.
+    const heart = el('span', 'sr-heart', { role: 'button', tabIndex: 0, innerHTML: srLike.HEART_SVG });
+    disc.append(el('span', 'sr-disc-label'), heart);
     button.append(disc, el('b'), el('small'));
     return button;
   }
@@ -736,6 +906,7 @@
     setCover(button.querySelector('.sr-disc-label'), song.image);
     setText(button.querySelector('b'), song.title);
     setText(button.querySelector('small'), song.artist);
+    paintHeart(button, song);
   }
 
   function makeSleeve(item, index) {
@@ -1001,6 +1172,9 @@
 
   function tick() {
     lastTick = Date.now();
+    // Search (search.js) has Spotify's search page open behind everything:
+    // leave the view as it is until Spotify is back.
+    if (document.documentElement.hasAttribute('data-sr-search')) return;
     updateBackdrop();
     checkStranded();
     const show = active();
@@ -1104,6 +1278,7 @@
       shownPath = data.path;
       render(data, refresh);
     }
+    readLikes();
     markPlaying();
   }
 
@@ -1121,15 +1296,23 @@
   function start() {
     if (!document.body) return setTimeout(start, 100);
     build();
-    // An arc click says what is being opened, so its name and picture show at once.
-    window.addEventListener('sr:records', () => (transitionUntil = Date.now() + TRANSITION_MS));
+    if (routeKind() && (document.documentElement.dataset.srView || 'page') === 'page') place = { path: pageKey(), kind: routeKind() };
+    window.addEventListener('sr:records', () => {
+      transitionUntil = Date.now() + TRANSITION_MS;
+      enter(null);
+    });
+    window.addEventListener('sr:home', goHome);
+    window.addEventListener('sr:back', goBack);
+    // A library or sleeve click says what is being opened, so its name and picture show at once.
     window.addEventListener('sr:open', (event) => {
+      enter(event.detail);
       document.documentElement.dataset.srView = 'page';
       transitionUntil = Date.now() + TRANSITION_MS;
       leavingUntil = 0; // opening something else right after the back button
       shell = event.detail;
       scheduleTick();
     });
+    srLike.onChange(paintHearts);
     new MutationObserver(scheduleTick).observe(document.body, { childList: true, subtree: true });
     window.addEventListener('popstate', scheduleTick);
     tick();

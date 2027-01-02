@@ -10,6 +10,19 @@ html[data-sr-page] #sr-topbar {
   display: none !important;
 }
 
+/* Back steps through where the listener has been; shown once there is
+   somewhere to go back to. */
+#sr-topbar .sr-back,
+#sr-pagebar .sr-back {
+  display: none !important;
+}
+
+html[data-sr-can-back] #sr-topbar .sr-back,
+html[data-sr-can-back] #sr-pagebar .sr-back {
+  display: grid !important;
+}
+
+#sr-topbar .sr-back,
 #sr-pagebar .sr-back {
   all: unset;
   display: grid;
@@ -26,15 +39,18 @@ html[data-sr-page] #sr-topbar {
   -webkit-backdrop-filter: blur(22px) saturate(160%);
 }
 
+#sr-topbar .sr-back:hover,
 #sr-pagebar .sr-back:hover {
   background: rgba(255, 255, 255, 0.14);
 }
 
+#sr-topbar .sr-back:focus-visible,
 #sr-pagebar .sr-back:focus-visible {
   outline: 2px solid var(--sr-green-light);
   outline-offset: 2px;
 }
 
+#sr-topbar .sr-back svg,
 #sr-pagebar .sr-back svg {
   width: 15px;
   height: 15px;
@@ -66,15 +82,15 @@ html[data-sr-page] #sr-topbar {
 /* ---- The page ---- */
 html[data-sr-theme="aurora"] #sr-page:not([hidden]) {
   display: block;
-  /* Full width, so nothing of the old page shows around the arc, which sits
-     on top on the right. */
+  /* Full width, so nothing of the old page shows; the library corner sits
+     on top, top right. */
   position: fixed;
   inset: 0;
   z-index: 2147481010;
   overflow-x: hidden;
   overflow-y: auto;
   scrollbar-width: none;
-  padding: 72px 116px 80px 32px;
+  padding: 72px 72px 80px;
   background:
     radial-gradient(70% 45% at 50% 0%, color-mix(in srgb, var(--item, #1ed760) 38%, transparent), transparent 70%),
     #050806;
@@ -100,8 +116,8 @@ html[data-sr-theme="aurora"] #sr-page:not([hidden]) {
 #sr-page .sr-hero--banner {
   position: relative;
   min-height: min(56vh, 460px);
-  margin: -72px -116px 36px -32px;
-  padding: 0 116px 28px 32px;
+  margin: -72px -72px 36px; /* the page's padding, so it runs edge to edge */
+  padding: 0 72px 28px;
   align-content: end;
   background-color: #0b0f0c;
   background-size: cover;
@@ -128,12 +144,12 @@ html[data-sr-theme="aurora"] #sr-page:not([hidden]) {
 
 /* Global rank as Spotify's About box shows it, as a round badge, with the
    monthly listeners under it: top-right of the banner, below the floating
-   tabs and left of the arc, so clear of the profile button. */
+   tabs and left of the library corner, so clear of the profile picture. */
 #sr-page .sr-stats {
   position: absolute;
   z-index: 1;
   top: 72px;
-  right: 140px;
+  right: 80px;
   display: grid;
   justify-items: center;
   gap: 8px;
@@ -311,6 +327,64 @@ html[data-sr-theme="aurora"] #sr-page:not([hidden]) {
   to { transform: rotate(360deg); }
 }
 
+/* Heart on each record: bottom-right, on the edge, outside the spinning
+   label; filled in the song's own colour when liked (as on the disc view). */
+#sr-page .sr-heart {
+  position: absolute;
+  left: 81%;
+  top: 81%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: clamp(24px, 22%, 36px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  color: rgba(255, 255, 255, 0.85);
+  background: rgba(6, 10, 8, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.45);
+  transition: transform 0.2s ease, color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+#sr-page .sr-heart svg {
+  width: 50%;
+  height: 50%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  transition: fill 0.25s ease;
+}
+
+#sr-page .sr-heart:hover {
+  transform: translate(-50%, -50%) scale(1.12);
+  color: #fff;
+}
+
+#sr-page .sr-heart:focus-visible {
+  outline: 2px solid var(--sr-green-light);
+  outline-offset: 2px;
+}
+
+#sr-page .sr-heart[data-liked] {
+  color: var(--disc-color, var(--sr-green));
+  border-color: color-mix(in srgb, var(--disc-color, #1ed760) 60%, transparent);
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.45), 0 0 14px color-mix(in srgb, var(--disc-color, #1ed760) 55%, transparent);
+}
+
+#sr-page .sr-heart[data-liked] svg {
+  fill: currentColor;
+}
+
+#sr-page .sr-heart.is-popping {
+  animation: sr-page-heart-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes sr-page-heart-pop {
+  40% { transform: translate(-50%, -50%) scale(1.35); }
+}
+
 #sr-page .sr-song.is-playing b {
   color: var(--sr-green);
 }
@@ -480,7 +554,8 @@ html[data-sr-theme="aurora"] #sr-page:not([hidden]) {
   #sr-page .sr-song,
   #sr-page .sr-sleeve,
   #sr-page .sr-clear,
-  #sr-page .sr-song.is-playing .sr-disc-label {
+  #sr-page .sr-song.is-playing .sr-disc-label,
+  #sr-page .sr-heart.is-popping {
     animation: none;
   }
 }

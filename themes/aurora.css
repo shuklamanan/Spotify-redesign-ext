@@ -74,8 +74,8 @@ html[data-sr-theme="aurora"] [data-encore-id="card"] [data-testid="card-image"] 
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
 }
 
-/* Your Library is replaced by the arc (arc.js). It stays rendered because
-   the arc reads its rows: transparent, behind everything and ignoring the
+/* Your Library is replaced by the library corner (arc.js). It stays rendered because
+   the corner reads its rows: transparent, behind everything and ignoring the
    pointer, but on screen, since Spotify only builds the rows (and loads their
    covers) for parts of the list that are in view. The right sidebar too. */
 html[data-sr-theme="aurora"] [data-testid="left-sidebar"],
@@ -100,7 +100,7 @@ html[data-sr-theme="aurora"] .LayoutResizer__resize-bar {
    stage.js reads the next song from its "Next in queue" card. */
 
 /* Spotify's top bar (logo, home, search, account) is replaced by the
-   floating tabs from stage.js and the profile button on the arc (arc.js).
+   floating tabs from stage.js and the profile picture in the library corner (arc.js).
    The global bar stays laid out, invisible, so its account button still
    opens Spotify's account menu in the top-right corner. */
 html[data-sr-theme="aurora"] #global-nav-bar,
@@ -118,7 +118,7 @@ html[data-sr-theme="aurora"] [data-testid="topbar-content-wrapper"] {
   display: none !important;
 }
 
-/* Room for the floating tabs on top and the library arc on the right. */
+/* Room for the floating tabs on top and the library corner on the right. */
 html[data-sr-theme="aurora"] .Root__main-view {
   margin-top: 60px !important;
   margin-right: 84px !important;
@@ -145,7 +145,7 @@ html[data-sr-theme="aurora"] .Root__now-playing-bar {
 /* ---- Layering ----
    The extension's layers sit above anything Spotify draws (its full-screen
    lyrics and panels included), from the bottom: the backdrop, the records
-   or page view, the library arc, the tabs, the dock. Spotify's menus (the
+   or page view, the library corner, the tabs, the dock. Spotify's menus (the
    account menu, right-click menus) and dialogs stay on top of them all. */
 #sr-backdrop {
   display: none;

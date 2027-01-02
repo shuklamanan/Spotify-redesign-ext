@@ -36,8 +36,23 @@ async function render() {
     : '';
 }
 
+// After the extension is reloaded, a Spotify tab opened before it no longer
+// hears theme changes; refresh it so the new theme applies.
+async function reachSpotifyTab() {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab || !isSpotifyUrl(tab.url || '')) return;
+  try {
+    await chrome.tabs.sendMessage(tab.id, { type: 'sr:ping' });
+  } catch {
+    await chrome.tabs.reload(tab.id);
+  }
+}
+
 document.getElementById('themes').addEventListener('change', (e) => {
-  chrome.storage.sync.set({ theme: e.target.value }).then(() => setTimeout(render, 150));
+  chrome.storage.sync
+    .set({ theme: e.target.value })
+    .then(reachSpotifyTab)
+    .then(() => setTimeout(render, 150));
 });
 
 render();

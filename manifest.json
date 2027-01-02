@@ -22,9 +22,11 @@
       "js": [
         "content.js",
         "color.js",
+        "like.js",
         "stage.js",
         "arc.js",
-        "page.js"
+        "page.js",
+        "search.js"
       ],
       "css": [
         "themes/base.css",
@@ -33,7 +35,8 @@
         "themes/paper.css",
         "themes/stage.css",
         "themes/arc.css",
-        "themes/page.css"
+        "themes/page.css",
+        "themes/search.css"
       ],
       "run_at": "document_start"
     }

@@ -1,0 +1,362 @@
+/* Spotlight-style search (Aurora theme). Built by search.js; opened with
+   Option+Space (Alt+Space on Windows). */
+#sr-search {
+  display: none;
+}
+
+html[data-sr-theme="aurora"] #sr-search:not([hidden]) {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  position: fixed;
+  inset: 0;
+  z-index: 2147481050; /* above the views, tabs, corner and dock */
+  padding: 12vh 16px 16px;
+  font-family: var(--sr-font);
+}
+
+#sr-search .sr-sl-dim {
+  position: absolute;
+  inset: 0;
+  background: rgba(2, 4, 3, 0.55);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: sr-sl-fade 0.2s ease;
+}
+
+#sr-search .sr-sl-box {
+  position: relative;
+  width: min(640px, 100%);
+  max-height: calc(100vh - 12vh - 32px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 20px;
+  color: #fff;
+  background: rgba(10, 14, 12, 0.88);
+  border: 1px solid rgba(180, 248, 200, 0.14);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--sr-song, #1ed760) 25%, transparent),
+    0 24px 70px rgba(0, 0, 0, 0.6),
+    0 0 60px color-mix(in srgb, var(--sr-song, #1ed760) 22%, transparent);
+  backdrop-filter: blur(28px) saturate(160%);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  animation: sr-sl-pop 0.28s cubic-bezier(0.34, 1.4, 0.64, 1);
+}
+
+@keyframes sr-sl-pop {
+  from { opacity: 0; transform: translateY(-10px) scale(0.96); }
+}
+
+@keyframes sr-sl-fade {
+  from { opacity: 0; }
+}
+
+#sr-search .sr-sl-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 18px;
+}
+
+/* Only the results list gives way when the box runs out of height; the
+   field, the chips and the key hints keep their size. */
+#sr-search .sr-sl-field,
+#sr-search .sr-sl-chips,
+#sr-search .sr-sl-foot {
+  flex: none;
+}
+
+#sr-search .sr-sl-list {
+  flex: 1 1 auto;
+}
+
+#sr-search .sr-sl-field > svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: var(--sr-green);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+#sr-search input {
+  all: unset;
+  flex: 1;
+  min-width: 0;
+  font-family: var(--sr-font);
+  font-size: 20px;
+  font-weight: 600;
+  color: #fff;
+  caret-color: var(--sr-green);
+}
+
+#sr-search input::placeholder {
+  color: rgba(255, 255, 255, 0.4);
+}
+
+#sr-search kbd {
+  font-family: var(--sr-font);
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.75);
+  min-width: 20px;
+  text-align: center;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-bottom-width: 2px;
+}
+
+/* ---- Filter chips ---- */
+#sr-search .sr-sl-chips {
+  display: flex;
+  gap: 6px;
+  padding: 0 18px 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+#sr-search .sr-sl-chips::-webkit-scrollbar {
+  display: none;
+}
+
+#sr-search .sr-sl-chips button {
+  all: unset;
+  flex: none;
+  cursor: pointer;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.75);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+#sr-search .sr-sl-chips button:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+#sr-search .sr-sl-chips button[aria-pressed="true"] {
+  color: #04140a;
+  background: var(--sr-green);
+  border-color: transparent;
+}
+
+/* ---- Results ---- */
+#sr-search .sr-sl-list {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: 6px 8px 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+#sr-search .sr-sl-list::-webkit-scrollbar {
+  display: none;
+}
+
+#sr-search .sr-sl-group {
+  margin: 10px 10px 4px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(180, 248, 200, 0.75);
+}
+
+#sr-search .sr-sl-row {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+#sr-search .sr-sl-row.is-sel {
+  background: color-mix(in srgb, var(--sr-song, #1ed760) 16%, rgba(255, 255, 255, 0.06));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sr-song, #1ed760) 35%, transparent);
+}
+
+#sr-search .sr-sl-words {
+  min-width: 0;
+}
+
+#sr-search .sr-sl-row b {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#sr-search .sr-sl-row b mark {
+  background: none;
+  color: var(--sr-green);
+}
+
+#sr-search .sr-sl-row small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.6);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#sr-search .sr-sl-act {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--sr-green);
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+#sr-search .sr-sl-row.is-sel .sr-sl-act {
+  opacity: 1;
+}
+
+/* Top result: bigger. */
+#sr-search .sr-sl-row.is-top {
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  padding: 10px;
+}
+
+#sr-search .sr-sl-row.is-top .sr-sl-pic {
+  width: 64px;
+  height: 64px;
+}
+
+#sr-search .sr-sl-row.is-top b {
+  font-size: 18px;
+}
+
+/* Songs are small records, artists round, albums and playlists square. */
+#sr-search .sr-sl-pic {
+  display: block;
+  width: 40px;
+  height: 40px;
+  border-radius: 7px;
+  background-color: #14201a;
+  background-size: cover;
+  background-position: center;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+}
+
+#sr-search .sr-sl-pic.is-artist {
+  border-radius: 50%;
+}
+
+#sr-search .sr-sl-pic.is-song {
+  position: relative;
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle, #0a0a0a 0 1.5px, #171717 1.5px 2.5px);
+}
+
+#sr-search .sr-sl-pic.is-song i {
+  position: absolute;
+  inset: 26%;
+  border-radius: 50%;
+  background-size: cover;
+  background-position: center;
+}
+
+/* Heart on a song's record: bottom-right edge, filled when liked. */
+#sr-search .sr-sl-heart {
+  position: absolute;
+  left: 84%;
+  top: 84%;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  cursor: pointer;
+  color: rgba(255, 255, 255, 0.85);
+  background: rgba(6, 10, 8, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  transition: transform 0.2s ease, color 0.2s ease;
+}
+
+#sr-search .sr-sl-row.is-top .sr-sl-heart {
+  width: 26px;
+  height: 26px;
+}
+
+#sr-search .sr-sl-heart svg {
+  width: 55%;
+  height: 55%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+#sr-search .sr-sl-heart:hover {
+  transform: translate(-50%, -50%) scale(1.15);
+  color: #fff;
+}
+
+#sr-search .sr-sl-heart[data-liked] {
+  color: var(--disc-color, var(--sr-green));
+  border-color: color-mix(in srgb, var(--disc-color, #1ed760) 60%, transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--disc-color, #1ed760) 55%, transparent);
+}
+
+#sr-search .sr-sl-heart[data-liked] svg {
+  fill: currentColor;
+}
+
+#sr-search .sr-sl-heart.is-popping {
+  animation: sr-sl-heart-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes sr-sl-heart-pop {
+  40% { transform: translate(-50%, -50%) scale(1.4); }
+}
+
+#sr-search .sr-sl-empty {
+  margin: 0;
+  padding: 26px 16px 30px;
+  text-align: center;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+#sr-search .sr-sl-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding: 10px 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+#sr-search .sr-sl-foot span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #sr-search .sr-sl-box,
+  #sr-search .sr-sl-dim,
+  #sr-search .sr-sl-heart.is-popping {
+    animation: none;
+  }
+}

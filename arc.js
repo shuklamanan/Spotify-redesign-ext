@@ -1,38 +1,28 @@
-// Library arc for the Aurora theme. The left edge of a large circle shows on
-// the right of the screen with one list along it: playlists first, then
-// artists. The item just past each end peeks in, cut in half, to show there
-// is more. Scrolling (wheel, or clicking a peeking item) turns the list along
-// the curve; clicking an item opens its normal Spotify page.
+// Library for the Aurora theme, in the top-right corner. Only the profile
+// picture shows, with a small tab under it. Clicking it pops out a straight
+// line below it: home (back to the Disc and Lyrics view) first, then
+// playlists, then artists. The playlists and artists scroll; home stays put.
+// Clicking the picture again, pressing Escape or clicking outside tucks the
+// line away. Clicking an item opens its normal Spotify page.
 //
 // The items come from Spotify's Your Library list, which aurora.css keeps
-// rendered but invisible off-screen. Because that list only renders the rows
-// in view, the extension scrolls it now and then to collect everything, and
-// keeps the result in chrome.storage.local so the arc fills in at once next
-// time.
+// rendered but invisible. Because that list only renders the rows in view,
+// the extension scrolls it now and then to collect everything, and keeps the
+// result in chrome.storage.local so the line fills in at once next time.
 (() => {
-  const ARC_ID = 'sr-arc';
+  const CORNER_ID = 'sr-arc';
   const STORE_KEY = 'libraryArc';
   const SIDEBAR_SELECTOR = '.Root__nav-bar, #Desktop_LeftSidebar_Id, [data-testid="left-sidebar"]';
-  const THUMB = 36; // px
-  const SPACING = 44; // px of arc between item centres
-  const BAND_MID = 76; // visible width of the curved strip at the middle
-  const BAND_END = 46; // and at the first and last item
-  const TOP_SPACE = 64; // room for the profile button at the top
-  const PROFILE = 36; // px
-  const PROFILE_Y = 30; // centre of the profile button from the top
-  const BOTTOM_SPACE = 36; // keep clear of the dock line
-  const PEEK_ROOM = 24; // px reserved at each end for the half-visible items
   const SWEEP_STEP_MS = 250;
   const SWEEP_EVERY_MS = 120000;
   const FIRST_SWEEPS_MS = [1500, 4000, 9000];
-  const WHEEL_STEP = 60;
   const NAV_CHECK_MS = 900; // how long Spotify gets to draw a page before trying again
+  const HOME_ICON = 'M2.5 7.2 8 2.5l5.5 4.7V13a.5.5 0 0 1-.5.5h-3.2V10H6.2v3.5H3a.5.5 0 0 1-.5-.5z';
 
   const items = new Map(); // uri -> { uri, kind, title, image, path }
-  let offset = 0;
-  let arc = null;
-  let geometry = null;
-  let wheelAccumulator = 0;
+  let corner = null;
+  let rail = null;
+  let open = false;
   let saveTimer = 0;
   let sweeping = false;
 
@@ -48,6 +38,7 @@
     }
   };
   const isAurora = () => document.documentElement.dataset.srTheme === 'aurora';
+  const onPageView = () => document.documentElement.dataset.srView === 'page';
 
   // ---- Reading the library ----
 
@@ -61,7 +52,7 @@
     if (uri.includes(':collection')) return { kind: 'playlist', path: '/collection/tracks' };
     if (parts[1] === 'playlist') return { kind: 'playlist', path: `/playlist/${parts[2]}` };
     if (parts[1] === 'artist') return { kind: 'artist', path: `/artist/${parts[2]}` };
-    return null; // albums, podcasts, folders: not shown on the arc
+    return null; // albums, podcasts, folders: not shown in the line
   }
 
   function collectVisibleRows() {
@@ -96,6 +87,7 @@
   // Scroll the invisible library from top to bottom, collecting rows.
   function sweep() {
     collectVisibleRows();
+    if (!isAurora()) return; // scrolling the library is only needed while it is hidden
     const scroller = sidebarScroller();
     if (!scroller || sweeping) return;
     sweeping = true;
@@ -105,7 +97,7 @@
       if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4) {
         sweeping = false;
         scroller.scrollTop = 0;
-        log('library arc has', items.size, 'playlists and artists');
+        log('library has', items.size, 'playlists and artists');
         return;
       }
       scroller.scrollTop += scroller.clientHeight * 0.8;
@@ -130,11 +122,12 @@
 
   // Open through the History API, as Spotify's own links do. If Spotify has
   // not drawn a different page shortly after, click a link to it or its
-  // library row instead.
-  function open(item) {
-    if (location.pathname === item.path) return;
+  // library row instead. Already there (under the records, say): just show
+  // the page view.
+  function openItem(item) {
     // Tell the page view what is opening, so its name and picture show at once.
     window.dispatchEvent(new CustomEvent('sr:open', { detail: { path: item.path, title: item.title, image: item.image, kind: item.kind } }));
+    if (location.pathname === item.path) return;
     const before = pageTitle();
     history.pushState({}, '', item.path);
     window.dispatchEvent(new PopStateEvent('popstate', { state: {} }));
@@ -150,59 +143,63 @@
 
   // ---- Profile ----
 
-  // Spotify's (invisible) account button: its picture and name, and pressing
-  // it opens Spotify's account menu.
-  function accountButton() {
-    return document.querySelector('[data-testid="user-widget-link"]');
-  }
-
+  // Spotify's (invisible) account button gives the picture and name.
   function renderProfile() {
-    const button = arc && arc.querySelector('.sr-arc-profile');
-    if (!button) return;
-    const account = accountButton();
+    const button = corner.querySelector('.sr-me');
+    const account = document.querySelector('[data-testid="user-widget-link"]');
     const img = document.querySelector('[data-testid="user-widget-link"] img, [data-testid="user-widget-avatar"] img');
-    const name = (account && (account.getAttribute('aria-label') || account.textContent.trim())) || 'Your account';
-    const face = button.querySelector('span');
+    const name = (account && (account.getAttribute('aria-label') || account.textContent.trim())) || 'Your library';
+    const face = button.querySelector('.sr-me-face');
     face.style.backgroundImage = img ? `url(${JSON.stringify(img.src)})` : '';
     face.textContent = img ? '' : name.charAt(0).toUpperCase();
-    button.setAttribute('aria-label', name);
     button.title = name;
-    button.hidden = !account;
   }
 
-  function openAccountMenu() {
-    const account = accountButton();
-    if (account) account.click();
-    else log('could not find Spotify\'s account button');
+  // ---- DOM ----
+
+  function setOpen(next) {
+    open = next;
+    corner.classList.toggle('is-open', open);
+    corner.querySelector('.sr-me').setAttribute('aria-expanded', String(open));
+    for (const button of corner.querySelectorAll('button.sr-pop')) button.tabIndex = open ? 0 : -1;
   }
 
-  // ---- Geometry ----
-
-  // The strip is the edge of a circle whose centre lies off screen to the
-  // right: BAND_MID wide at the middle, BAND_END at the first and last item.
-  // Items sit halfway between that curve and the screen edge, so they stay
-  // centred in the strip all the way along. Slots are SPACING px apart
-  // vertically, measured from the middle.
-  function measure() {
-    const top = TOP_SPACE + PEEK_ROOM;
-    const bottom = window.innerHeight - BOTTOM_SPACE - PEEK_ROOM;
-    const centerY = (top + bottom) / 2;
-    const halfSpan = Math.max(THUMB, (bottom - top) / 2 - THUMB / 2);
-    const sag = BAND_MID - BAND_END;
-    const radius = (halfSpan * halfSpan + sag * sag) / (2 * sag);
-    const perView = Math.max(1, Math.floor((2 * halfSpan) / SPACING) + 1);
-    const first = -((perView - 1) * SPACING) / 2;
-    return { centerX: window.innerWidth - BAND_MID + radius, centerY, radius, step: SPACING, perView, first };
-  }
-
-  // Width of the strip `dy` px above or below the middle.
-  function stripWidth(dy) {
-    const { radius } = geometry;
-    return Math.sqrt(Math.max(0, radius * radius - dy * dy)) - (radius - BAND_MID);
-  }
-
-  function pointAt(dy) {
-    return { x: window.innerWidth - stripWidth(dy) / 2, y: geometry.centerY + dy };
+  function build() {
+    corner = document.createElement('div');
+    corner.id = CORNER_ID;
+    corner.innerHTML = `
+      <button type="button" class="sr-me" aria-label="Your library" aria-expanded="false" aria-controls="sr-rail">
+        <span class="sr-me-face"></span>
+        <span class="sr-me-tab" aria-hidden="true"><svg viewBox="0 0 8 8"><path d="M1.5 3 4 5.5 6.5 3"/></svg></span>
+      </button>
+      <button type="button" class="sr-home sr-pop" style="--i:0" tabindex="-1" aria-label="Home: disc and lyrics" title="Home">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="${HOME_ICON}"/></svg>
+      </button>
+      <nav class="sr-rail" id="sr-rail" aria-label="Your playlists and artists"></nav>`;
+    rail = corner.querySelector('.sr-rail');
+    corner.addEventListener('click', (event) => {
+      if (event.target.closest('.sr-me')) return setOpen(!open);
+      if (event.target.closest('.sr-home')) {
+        setOpen(false);
+        return window.dispatchEvent(new Event('sr:home')); // page.js switches to the records
+      }
+      const button = event.target.closest('.sr-rail-item');
+      const item = button && items.get(button.dataset.uri);
+      if (!item) return;
+      setOpen(false);
+      openItem(item);
+    });
+    document.addEventListener('keydown', (event) => {
+      if (open && event.key === 'Escape') setOpen(false);
+    });
+    document.addEventListener(
+      'pointerdown',
+      (event) => {
+        if (open && !event.target.closest('#sr-arc .sr-me, #sr-arc .sr-pop')) setOpen(false);
+      },
+      true
+    );
+    document.body.appendChild(corner);
   }
 
   function orderedItems() {
@@ -210,115 +207,56 @@
     return [...list.filter((item) => item.kind === 'playlist'), ...list.filter((item) => item.kind === 'artist')];
   }
 
-  function scrollBy(count) {
-    const max = Math.max(0, items.size - geometry.perView);
-    const next = Math.min(max, Math.max(0, offset + count));
-    if (next === offset) return;
-    offset = next;
-    render();
-  }
-
-  // ---- DOM ----
-
-  function build() {
-    arc = document.createElement('nav');
-    arc.id = ARC_ID;
-    arc.setAttribute('aria-label', 'Your playlists and artists');
-    arc.innerHTML = `
-      <div class="sr-arc-band" aria-hidden="true"></div>
-      <button type="button" class="sr-arc-profile" aria-label="Your account"><span></span></button>
-      <div class="sr-arc-items"></div>`;
-    arc.addEventListener('click', (event) => {
-      if (event.target.closest('.sr-arc-profile')) return openAccountMenu();
-      const button = event.target.closest('.sr-arc-item');
-      if (button && button.classList.contains('is-peek-top')) return scrollBy(-1);
-      if (button && button.classList.contains('is-peek-bottom')) return scrollBy(1);
-      const item = button && items.get(button.dataset.uri);
-      if (item) open(item);
-    });
-    arc.addEventListener(
-      'wheel',
-      (event) => {
-        event.preventDefault();
-        wheelAccumulator += event.deltaY;
-        if (Math.abs(wheelAccumulator) < WHEEL_STEP) return;
-        scrollBy(Math.sign(wheelAccumulator));
-        wheelAccumulator = 0;
-      },
-      { passive: false }
-    );
-    document.body.appendChild(arc);
-  }
-
-  function placeBand() {
-    const { centerX, centerY, radius } = geometry;
-    const band = arc.querySelector('.sr-arc-band');
-    const outer = radius;
-    Object.assign(band.style, {
-      left: `${centerX - outer}px`,
-      top: `${centerY - outer}px`,
-      width: `${outer * 2}px`,
-      height: `${outer * 2}px`
-    });
-    // Profile button on the strip's centre line, near the top of the screen.
-    const at = pointAt(PROFILE_Y - centerY);
-    arc.querySelector('.sr-arc-profile').style.transform = `translate(${at.x - PROFILE / 2}px, ${PROFILE_Y - PROFILE / 2}px)`;
-  }
-
   function itemButton(item) {
-    let button = arc.querySelector(`.sr-arc-item[data-uri="${CSS.escape(item.uri)}"]`);
+    let button = rail.querySelector(`.sr-rail-item[data-uri="${CSS.escape(item.uri)}"]`);
     if (!button) {
       button = document.createElement('button');
       button.type = 'button';
-      button.className = 'sr-arc-item';
+      button.className = 'sr-rail-item sr-pop';
       button.dataset.uri = item.uri;
       button.dataset.kind = item.kind;
-      button.innerHTML = '<span class="sr-arc-thumb"></span><span class="sr-arc-name"></span>';
-      arc.querySelector('.sr-arc-items').appendChild(button);
+      button.innerHTML = '<span class="sr-rail-thumb"></span><span class="sr-rail-name"></span>';
     }
-    const thumb = button.querySelector('.sr-arc-thumb');
+    const thumb = button.querySelector('.sr-rail-thumb');
     thumb.style.backgroundImage = item.image ? `url(${JSON.stringify(item.image)})` : '';
     thumb.textContent = item.image ? '' : item.title.charAt(0).toUpperCase();
-    button.querySelector('.sr-arc-name').textContent = item.title;
+    button.querySelector('.sr-rail-name').textContent = item.title;
     button.setAttribute('aria-label', `${item.kind === 'artist' ? 'Artist' : 'Playlist'}: ${item.title}`);
+    button.tabIndex = open ? 0 : -1;
+    button.classList.toggle('is-active', onPageView() && location.pathname === item.path);
     return button;
   }
 
-  // The item just past each end peeks in, cut in half; the rest wait one step
-  // further out, so turning the list slides them along the curve.
+  // Playlists, a thin divider, then artists; each pops out a moment after
+  // the one above it. Nodes already in place are left alone, so a hovered
+  // item does not flicker while the library fills in.
   function render() {
-    if (!arc || !geometry) return;
-    const { step, perView, first } = geometry;
+    if (!rail) return;
     const list = orderedItems();
-    offset = Math.min(offset, Math.max(0, list.length - perView));
+    const firstArtist = list.findIndex((item) => item.kind === 'artist');
+    let divider = rail.querySelector('.sr-rail-gap');
+    if (!divider) {
+      divider = document.createElement('span');
+      divider.className = 'sr-rail-gap sr-pop';
+      divider.setAttribute('aria-hidden', 'true');
+    }
+    const wanted = [];
     list.forEach((item, rank) => {
-      const button = itemButton(item);
-      const slot = rank - offset;
-      const visible = slot >= 0 && slot < perView;
-      const peekTop = slot === -1;
-      const peekBottom = slot === perView;
-      const clamped = Math.min(Math.max(slot, -2), perView + 1);
-      const { x, y } = pointAt(first + clamped * step);
-      button.style.transform = `translate(${x - THUMB / 2}px, ${y - THUMB / 2}px)`;
-      button.classList.toggle('is-hidden', !(visible || peekTop || peekBottom));
-      button.classList.toggle('is-peek-top', peekTop);
-      button.classList.toggle('is-peek-bottom', peekBottom);
-      button.tabIndex = visible ? 0 : -1;
-      button.classList.toggle('is-active', location.pathname === item.path);
+      if (rank === firstArtist && rank > 0) wanted.push(divider);
+      wanted.push(itemButton(item));
     });
-  }
-
-  function layout() {
-    geometry = measure();
-    placeBand();
-    render();
+    if (!wanted.includes(divider)) divider.remove();
+    wanted.forEach((node, k) => {
+      node.style.setProperty('--i', String(Math.min(k + 1, 24)));
+      if (rail.children[k] !== node) rail.insertBefore(node, rail.children[k] || null);
+    });
+    corner.querySelector('.sr-home').classList.toggle('is-here', !onPageView());
   }
 
   function start() {
     if (!document.body) return setTimeout(start, 100);
     build();
-    layout();
-    window.addEventListener('resize', layout);
+    render();
 
     if (extensionAlive()) {
       chrome.storage.local.get({ [STORE_KEY]: [] }).then((saved) => {
@@ -327,12 +265,17 @@
       });
     }
 
-    let lastPath = location.pathname;
+    // Move the "you are here" ring and the home highlight as soon as the view changes.
+    for (const type of ['sr:open', 'sr:records']) window.addEventListener(type, () => setTimeout(render, 0));
+
+    let lastPlace = '';
     setInterval(() => {
-      arc.hidden = !isAurora();
-      if (location.pathname !== lastPath) {
-        lastPath = location.pathname;
-        render(); // move the "you are here" ring
+      corner.hidden = !isAurora();
+      if (corner.hidden && open) setOpen(false);
+      const place = `${location.pathname}|${document.documentElement.dataset.srView}`;
+      if (place !== lastPlace) {
+        lastPlace = place;
+        render(); // move the "you are here" ring and the home highlight
       }
       collectVisibleRows();
       renderProfile();

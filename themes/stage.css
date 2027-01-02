@@ -6,10 +6,10 @@
 }
 
 /* Full screen: dark, with glows in the song's colour. The tabs (top) and the
-   library arc on the right (84px) sit on top of it. */
+   library corner (top right) sit on top of it. */
 html[data-sr-theme="aurora"] #sr-stage:not([hidden]) {
   --d: min(52cqh, 34cqw);
-  --stage-x: calc((100% - 84px) / 2);
+  --stage-x: 50%;
   --stage-y: calc(50% + 8px);
   --side-x: calc(var(--d) * 1.02);
   --side-scale: 0.42;
@@ -289,7 +289,7 @@ html[data-sr-theme="aurora"] #sr-stage[data-mode="lyrics"]:not([hidden]) {
 #sr-stage .sr-lyrics {
   position: absolute;
   left: 46%;
-  right: 104px;
+  right: 72px;
   top: 76px;
   bottom: 56px;
   padding-inline: 8px;
@@ -381,7 +381,7 @@ html[data-sr-theme="aurora"] #sr-pagebar:not([hidden]) {
   gap: 8px;
   position: fixed;
   top: 14px;
-  left: calc((100% - 84px) / 2);
+  left: 50%;
   transform: translateX(-50%);
   z-index: 2147481030;
   font-family: var(--sr-font);
@@ -617,9 +617,178 @@ html[data-sr-theme="aurora"] #sr-dock.is-open {
   display: block;
 }
 
+/* ---- Heart on each record: bottom-right, on the edge; outside the vinyl,
+   so it stays still while the record turns ---- */
+#sr-stage .sr-heart {
+  position: absolute;
+  left: 81%;
+  top: 81%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: clamp(30px, calc(var(--d) * 0.12), 46px);
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  cursor: pointer;
+  color: rgba(255, 255, 255, 0.85);
+  background: rgba(6, 10, 8, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: transform 0.2s ease, color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+#sr-stage .sr-heart[hidden] {
+  display: none;
+}
+
+#sr-stage .sr-heart svg {
+  width: 48%;
+  height: 48%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  transition: fill 0.25s ease;
+}
+
+#sr-stage .sr-heart:hover {
+  transform: translate(-50%, -50%) scale(1.1);
+  color: #fff;
+}
+
+#sr-stage .sr-heart:focus-visible {
+  outline: 2px solid var(--sr-green-light);
+  outline-offset: 2px;
+}
+
+/* Liked: filled in that record's own song colour. */
+#sr-stage .sr-heart[data-liked] {
+  color: var(--disc-color, var(--sr-green));
+  border-color: color-mix(in srgb, var(--disc-color, #1ed760) 60%, transparent);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45), 0 0 16px color-mix(in srgb, var(--disc-color, #1ed760) 55%, transparent);
+}
+
+#sr-stage .sr-heart[data-liked] svg {
+  fill: currentColor;
+}
+
+#sr-stage .sr-heart.is-popping {
+  animation: sr-heart-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes sr-heart-pop {
+  0% { transform: translate(-50%, -50%) scale(1); }
+  40% { transform: translate(-50%, -50%) scale(1.35); }
+  100% { transform: translate(-50%, -50%) scale(1); }
+}
+
+/* ---- Snackbars: stacked at the bottom centre, above the dock ---- */
+#sr-toasts {
+  display: none;
+}
+
+html[data-sr-theme="aurora"] #sr-toasts {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  position: fixed;
+  left: 50%;
+  bottom: 44px;
+  transform: translateX(-50%);
+  z-index: 2147481045; /* above the dock, below search */
+  pointer-events: none;
+  font-family: var(--sr-font);
+}
+
+#sr-toasts .sr-toast {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: min(340px, calc(100vw - 32px));
+  padding: 8px 14px 8px 8px;
+  border-radius: 14px;
+  color: #fff;
+  background: rgba(8, 12, 10, 0.92);
+  border: 1px solid color-mix(in srgb, var(--toast-color) 45%, transparent);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5), 0 0 24px color-mix(in srgb, var(--toast-color) 30%, transparent);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  animation: sr-toast-in 0.35s cubic-bezier(0.34, 1.4, 0.64, 1);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+#sr-toasts .sr-toast.is-leaving {
+  opacity: 0;
+  transform: translateY(-8px) scale(0.96);
+}
+
+@keyframes sr-toast-in {
+  from { opacity: 0; transform: translateY(14px) scale(0.92); }
+}
+
+#sr-toasts .sr-toast-cover {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background-color: #14201a;
+  background-size: cover;
+  background-position: center;
+}
+
+#sr-toasts .sr-toast-words {
+  min-width: 0;
+}
+
+#sr-toasts .sr-toast small {
+  display: block;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+#sr-toasts .sr-toast b {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#sr-toasts .sr-toast-heart {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  color: var(--toast-color);
+}
+
+#sr-toasts .sr-toast-heart svg {
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 1.2;
+}
+
+#sr-toasts .sr-toast:is([data-kind="removed"], [data-kind="failed"], [data-kind="missing"]) .sr-toast-heart svg {
+  fill: none;
+}
+
+/* While the extension un-likes a song through Spotify's "Add to playlist"
+   menu, the menu stays invisible. */
+html[data-sr-quiet] [data-tippy-root],
+html[data-sr-quiet] [role="dialog"],
+html[data-sr-quiet] #context-menu {
+  opacity: 0 !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   #sr-stage .sr-disc { transition: opacity 0.2s ease; }
   #sr-stage .sr-vinyl { animation: none; }
+  #sr-stage .sr-heart.is-popping,
+  #sr-toasts .sr-toast { animation: none; }
   #sr-dock .sr-line,
   #sr-dock .sr-controls button,
   #sr-dock.is-open .sr-controls button { transition-duration: 0.01s; transition-delay: 0s; animation: none; }
